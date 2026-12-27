@@ -1,7 +1,7 @@
 // Public API, browser and the repository mirror share this validation contract.
 function validateEdit(key, value) {
   function check(valid,msg='档案格式不正确'){if(!valid)throw new Error(msg)}
-  check(typeof key==='string' && /^[01]:(card|line|layout):\d{1,2}$/.test(key));
+  check(typeof key==='string' && /^[012]:(card|line|layout):\d{1,2}$/.test(key));
   const [side,kind,n]=key.split(':'), i=Number(n);
   check(String(i)===n&&value&&typeof value==='object'&&!Array.isArray(value));
   function shape(names){check(Object.keys(value).sort().join(' ')==names.split(' ').sort().join(' '))}

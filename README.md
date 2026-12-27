@@ -2,6 +2,8 @@
 
 [浏览展板](https://suanimath.github.io/mnemosyne-atlas/) · [进入策展模式](https://suanimath.github.io/mnemosyne-atlas/#curate) · [版本提交](https://github.com/Suanimath/mnemosyne-atlas/commits/main/content.json)
 
+[第三板 · 时间的形状](https://suanimath.github.io/mnemosyne-atlas/#time) 从《树轮的谎言》出发，沿七条连线对读石窟、轮回图、小说和历史哲学。档案下方的「跨板对读」可往返其他展板。编者笔记摘句与策展解读分开标注，仿版画为 AI 生成示意。
+
 任何访客都能公开编辑。点卡片或连线里的编辑按钮，可在可视编辑、Markdown 和预览之间切换。题记用引用行，段落前留空行。可导入、导出单条档案或关联的 Markdown，图片与布局另存。原子是卡片上的标签，修改名称只影响该卡片。
 
 草稿留在浏览器。点击“发布修改”，核对后再点“确认公开发布”。注意所有上传的文字和图片都将公开，并可能永久保留在 Git 历史中。请只上传有权公开的内容。
