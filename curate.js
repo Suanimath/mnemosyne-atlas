@@ -65,10 +65,14 @@ async function readJSON(url){
   if(!res.ok)throw new Error('读取失败');
   return res.json();
 }
+async function readMirror(){
+  try{return await readJSON(gitSource)}
+  catch{return readJSON('./content.json')}
+}
 async function refresh(){
   if(!isHosted)return;
   const fromAPI=readJSON(API+'/atlas').then(rows=>{online=true;return rows});
-  const fromGit=readJSON(gitSource).then(rows=>{githubRev=rows.at(-1)?.rev||0;return rows});
+  const fromGit=readMirror().then(rows=>{githubRev=rows.at(-1)?.rev||0;return rows});
   await Promise.allSettled([fromAPI,fromGit].map(p=>p.then(rows=>applyRows(rows))));
 }
 const loaded=refresh();
@@ -84,7 +88,7 @@ if(isHosted)setInterval(async()=>{
     const cursor=Math.max(0,...Array.from(revisions.values(),r=>r.rev));
     const changes=await readJSON(API+'/changes?after='+cursor);
     if(changes.length)await refresh();
-    else if(githubRev<cursor)githubRev=(await readJSON(gitSource)).at(-1)?.rev||0;
+    else if(githubRev<cursor)githubRev=(await readMirror()).at(-1)?.rev||0;
   }catch{/* Keep reading the last confirmed version while offline. */}
 },60000);
 function listTags(s){return [...new Set(s.split(/[,，、]/).map(x=>x.trim()).filter(Boolean))]}
