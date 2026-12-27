@@ -13,10 +13,13 @@ $('#sky').innerHTML = `${rings([192,272,278,301,447,453])}${rays(180,281,i=>i%5?
 <g opacity=".7">${repeat(12,i=>`<g transform="rotate(${i*30})"><path d="M0 192v255"/><circle cy="301" r="4"/><path d="M-8 447h16M0 437v20"/></g>`)}</g>`;
 const sample = type => `<svg class="sample ${type}" aria-hidden="true" viewBox="0 0 46 18"><path class="wire" d="M1 9h44"/><path d="M23 5l4 4-4 4-4-4Z" fill="#201d18"/></svg>`;
 let culture,records,relations,cards,lines,halfWidth,halfHeight;
-const art = i => culture
+const art = i => records[i]?.image
+  ? `<span class="plate uploaded" style="background-image:url(${records[i].image})"></span>`
+  : i>=(culture?11:6) ? '<span class="plate etching" style="--x:100%;--y:100%"></span>' : culture
   ? `<span class="plate etching" style="--x:${i%3*50}%;--y:${Math.floor(i/3)*100/3}%"></span>`
   : `<span class="plate" style="--x:${i%2*100}%;--y:${Math.floor(i/2)*50}%"></span>`;
-const meta = i => `<span class="meta">Nº ${num(culture?i+6:i)}<i></i>${records[i].field}</span>`;
+const cardNumber=i=>i<(culture?11:6)?num(culture?i+6:i):((culture?'B':'A')+num(i));
+const meta = i => `<span class="meta">Nº ${cardNumber(i)}<i></i>${records[i].field}</span>`;
 function cardBody(r,i){
   if(!culture)return `${meta(i)}<strong>${r.title}</strong><em>${r.latin}</em>`;
   return `<strong class="${r.title.length>10?'long':''}">${r.title}</strong>
@@ -31,6 +34,7 @@ function mount(next, filter) {
   if (cards) {
     savedViews.set(culture,{pos,scale,x,y,width,height,active,moved:cards.map(c=>c.moved)});
   }
+  document.body.classList.remove('rearranged');
   culture=next;
   records=culture?cultureRecords:ideaRecords;
   relations=culture?cultureRelations:ideaRelations;
@@ -40,6 +44,7 @@ function mount(next, filter) {
   const ids=atoms.map((_,i)=>i).filter(i=>records.some(r=>r.ids.includes(i)));
   const prev=savedViews.get(culture);
   active=filter??(active===12?12:prev?.active===12?-1:prev?.active??-1);
+  document.body.classList.toggle('many-atoms',ids.length>13||ids.some(id=>atoms[id].length>6));
   $('#atoms').innerHTML=tag(-1)+ids.map(tag).join('');
   $('#atoms').scrollLeft=0;
 $('#cards').innerHTML = records.map((r,i)=>`<button class="card" data-card="${i}" aria-label="${r.title} · ${r.author}">${art(i)}<span class="pin"></span>${cardBody(r,i)}</button>`).join('');
@@ -50,12 +55,12 @@ $('#threads').innerHTML = relations.map(([a,b,t,title],i)=>
   cards = [...document.querySelectorAll('.card')];
   lines = [...document.querySelectorAll('.thread')];
   width=0;pos=[];
-  if(prev&&prev.width===board.clientWidth&&prev.height===board.clientHeight){
+  if(prev&&prev.pos.length===records.length&&prev.width===board.clientWidth&&prev.height===board.clientHeight){
     pos=prev.pos;
     cards.forEach((c,i)=>c.moved=prev.moved[i]);
   }
   arrange();
-  if(prev&&prev.width===width&&prev.height===height){
+  if(prev&&prev.pos.length===records.length&&prev.width===width&&prev.height===height){
     scale=prev.scale;x=prev.x;y=prev.y;renderView();
   }
   highlight();
@@ -140,6 +145,13 @@ function arrange(){
   layout=portrait?[[-162,-316],[162,-302],[-162,297],[-162,-10],[162,0],[162,311]]:
    [[-434,-112],[-33,-176],[-370,176],[46,133],[379,-137],[438,159]].map(([px,py])=>[px*spread,py]);
   }
+  const custom=window.atlasLayout?.[Number(culture)]?.[Number(portrait)];
+  const count=layout.length;
+  while(layout.length<records.length){
+    const j=layout.length-count, cols=portrait?2:3;
+    layout.push([(j%cols-(cols-1)/2)*348, Math.max(...layout.slice(0,count).map(pt=>pt[1]))+(1+Math.floor(j/cols))*288]);
+  }
+  if(custom)layout=layout.map((point,i)=>custom[i]||point);
   if(reset) pos=layout;
   else pos=layout.map(([px,py],i)=>cards[i].moved?pos[i]:[px,py]);
   if(reset) cards.forEach(c=>c.moved=false);
@@ -162,7 +174,7 @@ $('#fit').onclick=fit;
 $('#percent').onclick=()=>zoom(base);
 $('#minus').onclick=()=>zoom(scale/1.2);
 $('#plus').onclick=()=>zoom(scale*1.2);
-$('#reset').onclick=()=>{closePanel();pos=[];width=0;off.clear();active=-1;arrange();highlight();$('#atoms').scrollLeft=0;};
+$('#reset').onclick=()=>{document.body.classList.remove('rearranged');closePanel();pos=[];width=0;off.clear();active=-1;arrange();highlight();$('#atoms').scrollLeft=0;};
 window.addEventListener('hashchange',()=>{
   const next=location.hash==='#culture';
   if(next!==culture)mount(next);
@@ -218,6 +230,7 @@ board.onpointerup=board.onpointercancel=board.onlostpointercapture=e=>{
   if(!pointers.delete(e.pointerId)||pointers.size)return;
   board.classList.remove('dragging');
   cards.forEach(c=>c.classList.remove('moving'));
+  if(drag?.moved&&drag.card>=0)document.body.classList.add('rearranged');
   if(!drag?.moved&&e.type==='pointerup'){
     if(drag.el)openPanel(drag.el);
     else closePanel();
@@ -252,7 +265,7 @@ const cultureDiagrams = [
   '<path d="M-70 0H-45l6 -10 9 20 9 -40 11 60L0 0H70M0 -36V36" />',
   repeat(3,i=>`<path d="M-60 ${i*23-23}l60 -19 60 19 -60 19Z"/>`)
 ];
-const link=(url,caption)=>`<a href="${url}" target="_blank" rel="noopener noreferrer">${caption} ↗</a>`;
+const link=(url,caption)=>!url?(caption?`<p>${caption}</p>`:''):`<a href="${url}" target="_blank" rel="noopener noreferrer">${caption} ↗</a>`;
 const bridge = i=>{
   const target = culture&&i===10 ? [0,ideaRecords[0]] : !culture&&i===0 ? [10,cultureRecords[10]] : null;
   if(!target)return '';
@@ -261,6 +274,8 @@ const bridge = i=>{
 };
 const endpoint=i=>`<button class="endpoint" data-open="${i}">${art(i)}${records[i].title}<span>↗</span></button>`;
 function openPanel(el){
+  if(drawer.classList.contains('editing'))closePanel();
+  if(!el)return;
   lastFocus=el;
   selected=el;
   const guide=el===$('#guide');
@@ -275,15 +290,17 @@ function openPanel(el){
     <h3>本板目录</h3>${records.map((r,i)=>`<button class="endpoint" data-open="${i}">${r.title}<span>${r.author}</span></button>`).join('')}
     <h3>关系图例</h3>
     ${Object.entries(types).map(([t,[name,alias,,desc]])=>`<p>${sample(t)}${name} / ${alias}<br>${desc}</p>`).join('')}
+    <h3>共同策展</h3><p>打开任一档案或关联，点“编辑”即可修改。可视编辑和 Markdown 共用一份草稿。修改原子名称只影响当前卡片，上传的插图会裁成横幅。请勿上传私人或无权公开的内容。</p>
+    <p>点击“发布修改”预览，再确认公开。网站接受后立即生效，其他读者可刷新查看。GitHub 每五分钟检查一次新版本，实际写入时间取决于任务排队。可从版本记录载入旧稿并重新发布。</p>
     <h3>操作展板</h3>
     <p>点击卡片打开档案，拖动卡片改变排列。拖动空白处平移，用滚轮或双指缩放。点击顶部图例可单独隐藏或显示一类连线。</p>
     <p>选择“全部”取消筛选。底部取景框可找回全部卡片，回转箭头恢复初始展板。按 Esc 退出批注或筛选。</p>
     <h3>编目说明</h3><p>原子归类和连线是策展解读。第二板的题记沿用编者提供的中文表述，转译线表示母题的跨媒介对读，不据此推断托尔金读过相连的两本史著。卡片插图为 AI 生成的仿版画，几何图式为形式示意。各条目下的出处链接可供核对。</p>`;
   }else if(el.dataset.card!=null){
     const i=+el.dataset.card,r=records[i];
-    article.innerHTML=`${meta(i)}<h2>${r.title}</h2><em>${r.author} · ${r.latin}</em>
+    article.innerHTML=`${meta(i)}<h2>${r.title}</h2><em>${r.author}${r.latin?" · "+r.latin:""}</em>
       ${culture?`${r.excerpt?`<h3>题记</h3><blockquote>${r.excerpt}</blockquote>`:''}<p>${r.note}</p><h3>阅读线索</h3>`:`<h3>原典切片</h3><blockquote>${r.excerpt}</blockquote>`}${link(r.url,r.source)}
-      <figure><svg viewBox="-80 -46 160 92">${(culture?cultureDiagrams:diagrams)[i]}</svg><figcaption>FIG. ${num(culture?i+6:i)}<br>${r.figure}</figcaption></figure>
+      ${r.figure&& (culture?cultureDiagrams:diagrams)[i]?`<figure><svg viewBox="-80 -46 160 92">${(culture?cultureDiagrams:diagrams)[i]}</svg><figcaption>FIG. ${cardNumber(i)}<br>${r.figure}</figcaption></figure>`:(r.image?art(i):'')}
       ${culture?'':`<p>${r.note}</p>`}<h3>单元原子</h3><div class="tags">${r.ids.map(tag).join('')}</div>
       <h3>关联批注</h3>${relations.map(([a,b,t,heading],j)=>a===i||b===i?`<button class="endpoint" data-relation="${j}">${sample(t)}${heading}<span>↗</span></button>` :'').join('')}${bridge(i)}`;
   }else{
@@ -295,11 +312,17 @@ function openPanel(el){
     ${url?link(url,'马克思《资本论》第一卷第二版跋'):''}
     ${common.length?`<h3>共振原子</h3><div class="tags">${common.map(tag).join('')}</div>`:''}`;
   }
+  const edit=document.createElement('button');
+  edit.className='editThis';edit.textContent=guide?'打开策展模式':el.dataset.card!=null?'编辑这张档案':'编辑这条关联';
+  edit.onclick=()=>openCurator(el.dataset.line!=null?'line':'card',Number(el.dataset.line??el.dataset.card??0));
+  article.prepend(edit);
   drawer.inert=false;drawer.classList.add('open');article.scrollTop=0;
   $('#close').focus({preventScroll:true});highlight();
 }
 function closePanel(){
   if(drawer.inert)return;
+  drawer.classList.remove('editing');
+  article.oninput=null;article.onchange=null;article.onclick=readClick;
   drawer.classList.remove('open');drawer.inert=true;selected=null;
   lastFocus?.focus({preventScroll:true});highlight();
 }
@@ -318,7 +341,7 @@ $('#legend').onclick=e=>{
 };
 $('#guide').onclick=()=>openPanel($('#guide'));
 $('#close').onclick=closePanel;
-$('#atoms').onclick=article.onclick=e=>{
+const readClick=$('#atoms').onclick=article.onclick=e=>{
   const target=e.target.closest('button');if(!target)return;
   const {atom,open,relation,across}=target.dataset;
   if(across!=null){
@@ -334,14 +357,14 @@ $('#atoms').onclick=article.onclick=e=>{
 };
 document.addEventListener('keydown',e=>{
   if(e.key==='Tab'&&!drawer.inert){
-    const controls=drawer.querySelectorAll('button,a');
+    const controls=drawer.querySelectorAll('button:not(:disabled),a,input:not([hidden]),select,textarea');
     const first=controls[0],last=controls[controls.length-1];
     if(!drawer.contains(document.activeElement)||(e.shiftKey?document.activeElement===first:document.activeElement===last)){
       e.preventDefault();
       (e.shiftKey?last:first).focus();
     }
   }
-  if(e.key==='Escape'){
+  if(e.key==='Escape'&&!article.inert){
     if(!drawer.inert)closePanel();
     else if(active>=0)choose(-1);
   }
