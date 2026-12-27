@@ -13,13 +13,28 @@ $('#sky').innerHTML = `${rings([192,272,278,301,447,453])}${rays(180,281,i=>i%5?
 <g opacity=".7">${repeat(12,i=>`<g transform="rotate(${i*30})"><path d="M0 192v255"/><circle cy="301" r="4"/><path d="M-8 447h16M0 437v20"/></g>`)}</g>`;
 const sample = type => `<svg class="sample ${type}" aria-hidden="true" viewBox="0 0 46 18"><path class="wire" d="M1 9h44"/><path d="M23 5l4 4-4 4-4-4Z" fill="#201d18"/></svg>`;
 const catalog=[allRecords],edges=[allRelations];
-const titles=['观念星丛'];
-const routes=['#atlas'];
-const currentBoard=()=>0;
+let state=atlasState([]);
+const currentBoard=()=>state.names.findIndex((_,b)=>route(b)===location.hash);
+const route=b=>b?'#board-'+(b+1):'#atlas';
 let volume,records,relations,cards,lines,halfWidth,halfHeight;
-const art = i => records[i]?.image
-  ? `<span class="plate uploaded" style="background-image:url(${records[i].image})"></span>`
-  : `<span class="plate" style="--x:${i%2*100}%;--y:${(Math.floor(i/2)%3)*50}%"></span>`;
+const visible=i=>state.shown(volume,i);
+const lineVisible=([a,b])=>visible(a)&&visible(b);
+function sourceIndex(ref){
+  return ref?.startsWith('0:card:')?Number(ref.split(':')[2]):-1;
+}
+function plate(ref,r){
+  if(r?.image)return `<span class="plate uploaded" style="background-image:url(${r.image})"></span>`;
+  let i=sourceIndex(ref);
+  if(i<0||i>=23)return '<span class="plate etching" style="--x:100%;--y:100%"></span>';
+  if(i>=6&&i<17){
+    i-=6;
+    return `<span class="plate etching" style="--x:${i%3*50}%;--y:${Math.floor(i/3)*100/3}%"></span>`;
+  }
+  const time=i>=17;
+  if(time)i-=17;
+  return `<span class="plate${time?' timeArt':''}" style="--x:${i%2*100}%;--y:${Math.floor(i/2)*50}%"></span>`;
+}
+const art=i=>plate(state.slots[volume][i],records[i]);
 const cardNumber=i=>num(i);
 const meta = i => `<span class="meta">Nº ${cardNumber(i)}<i></i>${records[i].field}</span>`;
 function cardBody(r,i){
@@ -32,26 +47,31 @@ const savedViews = new Map();
 function mount(next, filter) {
   closePanel();
   if (cards) {
-    savedViews.set(0,{pos,scale,x,y,width,height,active,moved:cards.map(c=>c.moved)});
+    savedViews.set(volume,{pos,scale,x,y,width,height,active,moved:cards.map(c=>c.moved)});
   }
   document.body.classList.remove('rearranged');
-  volume=0;
-  records=catalog[0];
-  relations=edges[0];
-  document.title='Ideenkonstellation · '+titles[0];
-  const ids=atoms.map((_,i)=>i).filter(i=>records.some(r=>r.ids.includes(i)));
-  const prev=savedViews.get(0);
+  volume=Math.max(0,next);
+  records=catalog[volume];
+  relations=edges[volume];
+  document.title='Ideenkonstellation · '+state.names[volume];
+  const menu=$('#boardSelect');
+  menu.replaceChildren(...state.names.map((title,b)=>new Option(title,b,false,b===volume)));
+  menu.title=state.names[volume];
+  $('#boardNum').textContent=num(volume);
+  $('#emptyBoard').hidden=records.some((_,i)=>visible(i));
+  const ids=atoms.map((_,i)=>i).filter(i=>records.some((r,j)=>visible(j)&&r.ids.includes(i)));
+  const prev=savedViews.get(volume);
   active=filter??(ids.includes(active)?active:prev?.active??-1);
   document.body.classList.toggle('many-atoms',ids.length>13||ids.some(id=>atoms[id].length>6));
   $('#atoms').innerHTML=tag(-1)+ids.map(tag).join('');
   $('#atoms').scrollLeft=0;
-$('#cards').innerHTML = records.map((r,i)=>`<button class="card" data-card="${i}" aria-label="${r.title} · ${r.author}">${art(i)}<span class="pin"></span>${cardBody(r,i)}</button>`).join('');
-$('#threads').innerHTML = relations.map(([a,b,t,title],i)=>
+$('#cards').innerHTML = records.map((r,i)=>!visible(i)?'<span hidden></span>':`<button class="card" data-card="${i}" aria-label="${r.title} · ${r.author}">${art(i)}<span class="pin"></span>${cardBody(r,i)}</button>`).join('');
+$('#threads').innerHTML = relations.map(([a,b,t,title],i)=>!visible(a)||!visible(b)?'<g></g>':
   `<g role="button" aria-label="${types[t][0]} · ${title}" tabindex="0" data-line="${i}" class="thread ${t}"><title>${types[t][0]} · ${title}</title>
   <path class="wire"/><path class="hit"/><circle r="4" fill="#241c15"/><circle r="4" fill="#241c15"/>
   <g class="marker"><circle r="16" stroke="none" fill="transparent"/><path class="jewel" d="M0 -9 9 0 0 9 -9 0Z" fill="#191715"/><path fill="currentColor" d="M0 -3 3 0 0 3 -3 0Z"/></g></g>`).join('');
-  cards = [...document.querySelectorAll('.card')];
-  lines = [...document.querySelectorAll('.thread')];
+  cards = [...$('#cards').children];
+  lines = [...$('#threads').children];
   width=0;pos=[];
   if(prev&&prev.pos.length===records.length&&prev.width===board.clientWidth&&prev.height===board.clientHeight){
     pos=prev.pos;
@@ -67,7 +87,7 @@ $('#threads').innerHTML = relations.map(([a,b,t,title],i)=>
 const off = new Set();
 let active=-1, selected=null, depth=1, lastFocus=null;
 function highlight(){
-  const matches=i=>active<0||records[i].ids.includes(active);
+  const matches=i=>visible(i)&&(active<0||records[i].ids.includes(active));
   document.querySelectorAll('.tag').forEach(el=>el.setAttribute('aria-pressed', +el.dataset.atom===active));
   cards.forEach((el,i)=>{
     el.classList.toggle('dim',!matches(i));
@@ -75,6 +95,7 @@ function highlight(){
     el.classList.toggle('selected',selected===el);
   });
   lines.forEach((el,i)=>{
+    if(!lineVisible(relations[i]))return;
     const [a,b,t]=relations[i], bright=matches(a)&&matches(b);
     el.style.display=off.has(t)?'none':'';
     el.classList.toggle('dim',!bright);
@@ -92,9 +113,10 @@ function renderView(){
   world.style.transform=`translate(${x}px,${y}px) scale(${scale})`;
   $('#percent').textContent=Math.round(100*scale/base)+'%';
   $('#minus').disabled=scale<=base*.25;
-  $('#plus').disabled=scale>=base*4;
+  $('#plus').disabled=scale>=Math.max(2,base*4);
 }
 function drawLine(i){
+  if(!lineVisible(relations[i]))return;
   const [a,b]=relations[i], line=lines[i];
   const [ax,ay]=pos[a], [bx,by]=pos[b];
   const dx=bx-ax,dy=by-ay,d=Math.hypot(dx,dy)||1;
@@ -125,16 +147,17 @@ function arrange(){
   const reset=!pos.length||portrait!==vertical;
   portrait=vertical;width=w;height=h;
   board.classList.toggle('tall',portrait);
-  halfWidth=cards[0].offsetWidth/2;
-  halfHeight=cards[0].offsetHeight/2;
-  const n=records.length, cols=portrait?3:5;
+  const first=cards.find((_,i)=>visible(i));
+  halfWidth=(first?.offsetWidth||252)/2;
+  halfHeight=(first?.offsetHeight||222)/2;
+  const n=records.length, cols=n<7?(portrait?2:Math.min(3,Math.max(1,n))):portrait?3:5;
   const gapX=portrait?340:360, gapY=portrait?300:310;
   const rows=Math.ceil(n/cols);
   const layout=Array.from({length:n},(_,i)=>{
     const c=i%cols, r=Math.floor(i/cols);
     return [(c-(cols-1)/2)*gapX, (r-(rows-1)/2)*gapY];
   });
-  const custom=window.atlasLayout?.[0]?.[Number(portrait)];
+  const custom=window.atlasLayout?.[volume]?.[Number(portrait)];
   if(custom)layout.forEach((p,i)=>{if(custom[i]){p[0]=custom[i][0];p[1]=custom[i][1];}});
   if(reset) pos=layout;
   else pos=layout.map(([px,py],i)=>cards[i].moved?pos[i]:[px,py]);
@@ -144,14 +167,16 @@ function arrange(){
   fit();
 }
 function fit(){
-  const xs=pos.map(p=>p[0]),ys=pos.map(p=>p[1]);
+  const points=pos.filter((_,i)=>visible(i));
+  if(!points.length){scale=base=1;x=width/2;y=height/2;renderView();return}
+  const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
   const l=Math.min(...xs),r=Math.max(...xs),t=Math.min(...ys),b=Math.max(...ys);
-  scale=Math.min(base,(width-28)/(r-l+halfWidth*2+6),(height-66)/(b-t+halfHeight*2+3));
+  scale=base=Math.min(1.2,(width-28)/(r-l+halfWidth*2+6),(height-66)/(b-t+halfHeight*2+3));
   x=(width-(l+r)*scale)/2; y=(height-40-(t+b)*scale)/2;
   renderView();
 }
 function zoom(target,px=width/2,py=height/2){
-  const s=clamp(target,base*.25,base*4);
+  const s=clamp(target,base*.25,Math.max(2,base*4));
   x=px-(px-x)*s/scale; y=py-(py-y)*s/scale;scale=s;renderView();
 }
 $('#fit').onclick=fit;
@@ -159,6 +184,11 @@ $('#percent').onclick=()=>zoom(base);
 $('#minus').onclick=()=>zoom(scale/1.2);
 $('#plus').onclick=()=>zoom(scale*1.2);
 $('#reset').onclick=()=>{document.body.classList.remove('rearranged');closePanel();pos=[];width=0;off.clear();active=-1;arrange();highlight();$('#atoms').scrollLeft=0;};
+$('#boardSelect').onchange=e=>{location.hash=route(+e.target.value)};
+window.addEventListener('hashchange',()=>{
+  const next=Math.max(0,currentBoard());
+  if(next!==volume)mount(next,-1);
+});
 mount(currentBoard());
 new ResizeObserver(arrange).observe(board);
 
@@ -267,13 +297,19 @@ const comparisons=[
   [22,8,'编者读洛维特时又回到了布克哈特。若个体的觉醒既让人获得自由，也给野心以可乘之机，文艺复兴还适合只用“黎明”来命名吗？']
 ];
 function bridge(i){
-  const links=comparisons
-    .filter(([a,b])=>a===i||b===i)
-    .map(([a,b,note])=>{
-      const other=a===i?b:a;
-      return `<p>${note}</p><button class="endpoint" data-open="${other}">${art(other)}${records[other].title}<span>↗</span></button>`;
-    }).join('');
-  return links?'<h3>关联对读</h3>'+links:'';
+  const ref=state.slots[volume][i], id=sourceIndex(ref);
+  const links=comparisons.map(([a,b,note])=>{
+    if(a!==id&&b!==id)return '';
+    const other=a===id?b:a;
+    const j=state.slots[volume].indexOf(itemKey(0,'card',other));
+    if(!visible(j))return '';
+    return `<p>${note}</p>${endpoint(j)}`;
+  }).join('');
+  const shared=state.slots.map((refs,b)=>{
+    if(b===volume||!state.shown(b,refs.indexOf(ref)))return '';
+    return `<button class="endpoint" data-board="${b}">${num(b)}　${html(state.names[b])}<span>↗</span></button>`;
+  }).join('');
+  return (links?'<h3>关联对读</h3>'+links:'')+(shared?'<h3>也在这些图板</h3>'+shared:'');
 }
 const endpoint=i=>`<button class="endpoint" data-open="${i}">${art(i)}${records[i].title}<span>↗</span></button>`;
 function openPanel(el){
@@ -284,29 +320,29 @@ function openPanel(el){
   const guide=el===$('#guide');
   $('#panel-title').innerHTML=guide?'图集导览<small>Ideenkonstellation</small>':'间隔批注<small>Zwischenraum</small>';
   if(guide){
-    article.innerHTML=`<h2>${titles[0]}</h2>
+    article.innerHTML=`<h2>${html(state.names[volume])}</h2>
     <p>瓦尔堡将图像钉在黑布上，让相隔几个世纪的作品互相照亮。借用洛夫乔伊的“单元观念”，这张展板把思想片段和形式母题编进同一份索引。</p>
     <h3>从一个原子开始</h3>
     <p>试选一个单元原子，看看哪些档案同时亮起。点选连线或菱形，阅读它们的相似与分歧。</p>
-    <div class="tags">${tag(0)+tag(19)+tag(12)}</div>
-    <h3>本板目录</h3>${records.map((r,i)=>`<button class="endpoint" data-open="${i}">${r.title}<span>${r.author}</span></button>`).join('')}
+    <div class="tags">${[...$('#atoms').children].slice(1,4).map(el=>tag(+el.dataset.atom)).join('')}</div>
+    <h3>本板目录</h3>${records.map((r,i)=>!visible(i)?'':`<button class="endpoint" data-open="${i}">${r.title}<span>${r.author}</span></button>`).join('')}
     <h3>关系图例</h3>
     ${Object.entries(types).map(([t,[name,alias,,desc]])=>`<p>${sample(t)}${name} / ${alias}<br>${desc}</p>`).join('')}
-    <h3>共同策展</h3><p>打开任一档案或关联，点“编辑”即可修改。可视编辑和 Markdown 共用一份草稿。修改原子名称只影响当前卡片，上传的插图会裁成横幅。请勿上传私人或无权公开的内容。</p>
+    <h3>图板与档案</h3><p>点顶部的「＋」新增图板，勾选卡片后即可编排。各板共享档案正文，布局和连线独立。编辑档案时可从本板移除或从全部图板删除。在「策展 → 图板」中可恢复。</p><h3>共同策展</h3><p>打开任一档案或关联，点“编辑”即可修改。可视编辑和 Markdown 共用一份草稿。修改原子名称只影响当前卡片，上传的插图会裁成横幅。请勿上传私人或无权公开的内容。</p>
     <p>点击“发布修改”预览，再确认公开。网站接受后立即生效，其他读者可刷新查看。GitHub 每五分钟检查一次新版本，实际写入时间取决于任务排队。可从版本记录载入旧稿并重新发布。</p>
     <h3>操作展板</h3>
     <p>点击卡片打开档案，拖动卡片改变排列。拖动空白处平移，用滚轮或双指缩放。点击顶部图例可单独隐藏或显示一类连线。</p>
     <p>选择“全部”取消筛选。底部取景框可找回全部卡片，回转箭头恢复初始展板。按 Esc 退出批注或筛选。</p>
     <h3>编目说明</h3><p>原子归类和连线是策展解读。转译线表示母题的跨媒介对读，不据此推断直接师承。卡片插图为 AI 生成的仿版画，几何图式为形式示意。摘句来自札记与随笔。对读是策展联想，不主张历史影响关系。</p>`;
   }else if(el.dataset.card!=null){
-    const i=+el.dataset.card,r=records[i];
+    const i=+el.dataset.card,r=records[i],figure=figures[sourceIndex(state.slots[volume][i])];
     article.innerHTML=`${meta(i)}<h2>${r.title}</h2><em>${r.author}${r.latin?" · "+r.latin:""}</em>
       ${r.excerpt?`<h3>题记</h3><blockquote>${r.excerpt}</blockquote>`:''}
       <p>${r.note}</p>
       <h3>阅读线索</h3>${link(r.url,r.source)}
-      ${r.figure&&figures[i]?`<figure><svg viewBox="-80 -46 160 92">${figures[i]}</svg><figcaption>FIG. ${cardNumber(i)}<br>${r.figure}</figcaption></figure>`:(r.image?art(i):'')}
+      ${r.figure&&figure?`<figure><svg viewBox="-80 -46 160 92">${figure}</svg><figcaption>FIG. ${cardNumber(i)}<br>${r.figure}</figcaption></figure>`:(r.image?art(i):'')}
       <h3>单元原子</h3><div class="tags">${r.ids.map(tag).join('')}</div>
-      <h3>关联批注</h3>${relations.map(([a,b,t,heading],j)=>a===i||b===i?`<button class="endpoint" data-relation="${j}">${sample(t)}${heading}<span>↗</span></button>` :'').join('')}${bridge(i)}`;
+      <h3>关联批注</h3>${relations.map(([a,b,t,heading],j)=>(a===i||b===i)&&lineVisible(relations[j])?`<button class="endpoint" data-relation="${j}">${sample(t)}${heading}<span>↗</span></button>` :'').join('')}${bridge(i)}`;
   }else{
     const i=+el.dataset.line,[a,b,t,title,note,url]=relations[i];
     const common=records[a].ids.filter(n=>records[b].ids.includes(n));
@@ -348,6 +384,10 @@ $('#close').onclick=closePanel;
 const readClick=$('#atoms').onclick=article.onclick=e=>{
   const target=e.target.closest('button');if(!target)return;
   const {atom,open,relation}=target.dataset;
+  if(target.dataset.board!=null){
+    const next=Number(target.dataset.board), ref=state.slots[volume][+selected.dataset.card];
+    location.hash=route(next);mount(next,-1);openPanel(cards[state.slots[next].indexOf(ref)]);return;
+  }
   if(atom!=null)choose(+atom);
   if(open!=null)openPanel(cards[+open]);
   if(relation!=null)openPanel(lines[+relation]);

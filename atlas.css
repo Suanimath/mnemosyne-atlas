@@ -284,3 +284,45 @@ article p,article blockquote,article h2{white-space:pre-line;overflow-wrap:anywh
 }
 @media(max-width:410px){#volumes a{font-size:13px;gap:4px;letter-spacing:.02em}}
 @media(max-width:350px),(max-height:650px) and (max-width:800px) and (orientation:landscape){#volumes small{display:none}}
+/* The board selector is available even when the curator is closed. */
+#boardNav,#boardNav label,.cardTools,.pickCard{display:flex;align-items:center}
+#boardNav{border-left:1px solid var(--edge);padding-left:1.6vw;gap:14px}
+#boardNum,.boardRow small{font:13px var(--mono);color:#bd995d}
+#boardNav label{position:relative;gap:12px}
+#boardNav label:after{content:"";width:6px;height:6px;border:solid #cdad78;border-width:0 1px 1px 0;transform:rotate(45deg);position:absolute;right:5px;top:36%;pointer-events:none}
+#boardSelect{color:#e6c58e;background:#1c1916;appearance:none;border:0;border-bottom:1px solid #745b38;padding:7px 24px 7px 3px;font:16px var(--serif);cursor:pointer;text-overflow:ellipsis;width:clamp(125px,14vw,245px)}
+#newBoard,#emptyBoard button{color:#e6c58e;border:1px solid #705733;padding:8px 12px}
+#newBoard{font-size:20px;padding:0;width:32px;height:32px}
+#newBoard:hover,#emptyBoard button:hover{background:#362d20}
+#emptyBoard{position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);text-align:center;width:95%}
+#emptyBoard h2{font:19px var(--serif);margin-bottom:18px}
+#emptyBoard button{display:inline-flex;margin:4px;font-size:14px}
+.plate.timeArt{background-image:url(assets/time.png);background-size:203% 310%;background-position:var(--x) var(--y)}
+.cardTools{justify-content:space-between;margin:0 0 18px;color:#dbb979;font-size:14px}
+.cardTools .danger{color:#ef9e91}
+#sendEdit.redButton{color:#fff1e6;background:#8f342e}
+.editing .muted,.editing .sharing{font-size:14px;color:#bbad98;line-height:1.7}
+.editing .sharing{margin:-5px 0 15px}
+.boardRow[aria-current=true]{color:#eac484}
+#pickList{margin-top:10px}
+.pickCard{gap:13px;padding:12px 0;border-bottom:1px solid var(--edge);cursor:pointer;font-size:15px;overflow-wrap:anywhere}
+.pickCard[hidden]{display:none}
+.pickCard:hover,.pickCard:has(:checked){background:#cc9c4914;color:#edcb8a}
+.pickCard small{display:block;font-size:12px;color:#b9a78a;margin-top:4px}
+.pickCard .plate{width:23%;flex:none}
+.editing .pickCard input{flex:none;width:17px;height:17px;margin:0 0 0 3px;padding:0;accent-color:#c49a55}
+.editing article>.editNav:first-child{justify-content:space-between;gap:10px}
+@media(max-width:960px){#boardNav{gap:7px}#boardNav label{gap:6px}#boardSelect{font-size:14px}#boardNum{display:none}}
+@media(max-width:800px) and (orientation:portrait), (max-width:800px) and (min-height:651px){
+  #boardNav{width:100%;order:2;justify-content:center;padding:4px 0;border:0;gap:16px}
+  #boardNum{display:inline}
+  #boardSelect{width:48vw;max-width:260px}
+  #newBoard{height:28px;width:28px}
+}
+@media(max-height:650px) and (orientation:landscape){
+  #boardNav{border:0;padding:0;gap:4px}
+  #boardSelect{width:106px;font-size:13px}
+  #newBoard{width:24px;height:24px;font-size:16px}
+}
+@media(max-height:650px) and (orientation:landscape) and (max-width:710px){.brand{display:none}}
+@media(max-height:650px) and (orientation:landscape) and (max-width:490px){#legend .sample{display:none}#curate span{display:none}}

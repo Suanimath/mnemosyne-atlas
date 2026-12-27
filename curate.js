@@ -7,7 +7,7 @@ const html=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'
 const baseAtoms=atoms.slice(),baseCards=structuredClone(catalog),baseLinks=structuredClone(edges);
 const typesCN=Object.fromEntries(Object.entries(types).map(([k,v])=>[v[0],k]));
 const revisions=new Map(),draftCache=new Map();
-const keyOf=(kind,i)=>['0',kind,i].join(':');
+const keyOf=(kind,i)=>kind==='card'&&state.slots[volume][i]||itemKey(volume,kind,i);
 const rowsOf=kind=>kind==='card'?records:relations;
 let online=false, editState, busy=false, githubRev=0, pendingDraw=false;
 window.atlasLayout=catalog.map(()=>[]);
@@ -15,10 +15,10 @@ function original(key){
   const [b,k,i]=key.split(':');
   if(k==='layout')return {points:[]};
   if(k==='line'){
-    const [a,end,type,title,note]=baseLinks[b][i]||[0,1,'isomorphism','',''];
+    const [a,end,type,title,note]=baseLinks[b]?.[i]||[0,1,'isomorphism','',''];
     return {a,b:end,type,title,note};
   }
-  const {title='',author='',latin='',field='',note='',excerpt='',ids=[],source='',figure=''}=baseCards[b][i]||{};
+  const {title='',author='',latin='',field='',note='',excerpt='',ids=[],source='',figure=''}=baseCards[b]?.[i]||{};
   return {title,author,latin,field,note,excerpt,tags:ids.map(n=>baseAtoms[n]),source,figure,image:''};
 }
 const getData=key=>structuredClone(revisions.get(key)?.value??original(key));
@@ -26,40 +26,63 @@ const revOf=key=>revisions.get(key)?.rev||0;
 function applyRows(rows,force=false){
   let redraw=force;
   for(const row of rows){
-    const [b]=String(row.key).split(':');
-    if(+b>=catalog.length)continue;
+    if(row.key==='1:card:0'&&row.rev===1)row.key='0:card:6';
     validateEdit(row.key,row.value);
     if(!Number.isSafeInteger(row.rev)||row.rev<=revOf(row.key))continue;
     revisions.set(row.key,row);
     redraw=true;
   }
   if(!redraw)return;
-  atoms.splice(0,atoms.length,...baseAtoms);
-  // Only fixed fields reach the rendering templates. URLs always come from the original catalogue.
-  for(const {key,value:v} of [...revisions.values()].sort((a,b)=>a.key.localeCompare(b.key,'en',{numeric:true}))){
-    const [b,k,i]=key.split(':');
-    if(k==='layout'){window.atlasLayout[b][i]=v.points;continue;}
-    if(k==='line'){
-      edges[b][i]=[v.a,v.b,v.type,html(v.title),html(v.note),baseLinks[b][i]?.[5]];
-      continue;
-    }
-    const ids=v.tags.map(t=>{
-      const safe=html(t);
-      if(!atoms.includes(safe))atoms.push(safe);
-      return atoms.indexOf(safe);
-    });
-    const clean={url:baseCards[b][i]?.url,ids,image:v.image};
-    for(const prop of ['title','author','latin','field','note','excerpt','figure','source'])clean[prop]=html(v[prop]);
-    catalog[b][i]=clean;
-  }
   if(!drawer.inert||drag){
     pendingDraw=true;
     return;
   }
   pendingDraw=false;
-  const before=volume;
+  const latest=[...revisions.values()].sort((a,b)=>a.rev-b.rev);
+  state=atlasState(latest);
+  atoms.splice(0,atoms.length,...baseAtoms);
+  window.atlasLayout=state.names.map(()=>[]);
+  edges.splice(0,edges.length,...state.names.map((_,b)=>structuredClone(baseLinks[b]||[])));
+  // A board stores references, never a copy of another board's text or image.
+  const library=new Map(baseCards[0].map((r,i)=>[itemKey(0,'card',i),r]));
+  for(const {key,value:v} of latest){
+    const [side,k,i]=key.split(':'), b=boardNo(side);
+    if(k==='layout'){window.atlasLayout[b][i]=v.points;continue;}
+    if(k==='line'){
+      edges[b][i]=[v.a,v.b,v.type,html(v.title),html(v.note),baseLinks[b]?.[i]?.[5]];
+      continue;
+    }
+    if(k!=='card')continue;
+    const ids=v.tags.map(t=>{
+      const safe=html(t);
+      if(!atoms.includes(safe))atoms.push(safe);
+      return atoms.indexOf(safe);
+    });
+    const clean={url:baseCards[b]?.[i]?.url,ids,image:v.image};
+    for(const prop of ['title','author','latin','field','note','excerpt','figure','source'])clean[prop]=html(v[prop]);
+    library.set(key,clean);
+  }
+  catalog.splice(0,catalog.length,...state.slots.map(refs=>refs.map(ref=>library.get(ref))));
   savedViews.clear();cards=null;
-  mount(before,-1);
+  mount(currentBoard(),-1);
+}
+const offlineKey='ideenkonstellation:boards:v2';
+function localRows(){
+  try{return JSON.parse(localStorage.getItem(offlineKey)||'[]')}catch{return []}
+}
+async function submitChange(key,base,value){
+  validateChange(state,key,value);
+  if(!isHosted){
+    const rows=localRows();
+    const latest=rows.find(r=>r.key===key);
+    if((latest?.rev||0)!==base)throw Error('本地版本已更新，请刷新后重试');
+    validateChange(atlasState(rows),key,value);
+    const data={key,rev:(rows.at(-1)?.rev||0)+1,value,time:Date.now()};
+    localStorage.setItem(offlineKey,JSON.stringify([...rows.filter(r=>r.key!==key),data]));
+    return {data,ok:true,status:201};
+  }
+  const res=await fetch(API+'/atlas',{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,base,value}),signal:AbortSignal.timeout(20000)});
+  return {data:await res.json(),ok:res.ok,status:res.status};
 }
 async function readJSON(url){
   const res=await fetch(url,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(12000)});
@@ -71,7 +94,7 @@ async function readMirror(){
   catch{return readJSON('./content.json')}
 }
 async function refresh(){
-  if(!isHosted)return;
+  if(!isHosted){applyRows(localRows());return}
   const fromAPI=readJSON(API+'/atlas').then(rows=>{online=true;return rows});
   const fromGit=readMirror().then(rows=>{githubRev=rows.at(-1)?.rev||0;return rows});
   await Promise.allSettled([fromAPI,fromGit].map(p=>p.then(rows=>applyRows(rows))));
@@ -154,9 +177,10 @@ function message(str,error=false){
   out.textContent=str;out.classList.toggle('warn',error);
 }
 function saveDraft(){message(remember()?'草稿已保存在此浏览器':'草稿只在本次打开期间保留')}
+const eligible=(k,i)=>k==='card'?visible(i):lineVisible(relations[i]);
 const entryLabel=(r,i,k)=>`${num(i)}　${k==='card'?r.title:r[3]}`;
 function selectOptions(k,idx){
-  return rowsOf(k).map((r,i)=>`<option value="${i}" ${idx===i?'selected':''}>${entryLabel(r,i,k)}</option>`).join('');
+  return rowsOf(k).map((r,i)=>!eligible(k,i)?'':`<option value="${i}" ${idx===i?'selected':''}>${entryLabel(r,i,k)}</option>`).join('');
 }
 function fieldControl(f,v,label=fields[f]){
   const val=html(valueText(v,f));
@@ -178,8 +202,8 @@ function visualForm(kind,v,i){
     <button data-do="unphoto">恢复原图</button></div>`;
 }
 function preview(kind,v){
-  if(kind==='layout')return `<h2>${titles[0]}</h2>
-    <p>发布当前${portrait?'竖屏':'横屏'}的 ${v.points.length} 张卡片位置。只记录相对位置，不影响另一种屏幕方向。</p>
+  if(kind==='layout')return `<h2>${html(state.names[volume])}</h2>
+    <p>发布当前${portrait?'竖屏':'横屏'}的 ${v.points.filter((_,j)=>visible(j)).length} 张卡片位置。只记录相对位置，不影响另一种屏幕方向。</p>
     <button class="subtle" data-do="back">回到展板拖动卡片</button>`;
   if(kind==='line')return `<h2>${html(v.title)}</h2><p>${sample(v.type)}${types[v.type][0]}</p>
     <p>${records[v.a].title} × ${records[v.b].title}</p><h3>策展短评</h3><p>${html(v.note)}</p>`;
@@ -194,16 +218,19 @@ function getDraft(){
   return s.v;
 }
 function syncLabel(key){
-  if(!isHosted)return '离线草稿 · 请在 GitHub Pages 网站发布';
+  if(!isHosted)return '本地模式 · 仅保存在此浏览器';
   const rev=revOf(key);
   return rev?('版本 '+rev+(rev<=githubRev?' · 已写入 GitHub':' · 网站已更新，等待 GitHub 同步')):(online?'公开协作 · 无需登录':'发布前将检查在线版本');
 }
+const editorTabs=kind=>`<div class="editNav">${[['card','档案'],['line','关联'],['layout','布局'],['boards','图板']].map(([k,t])=>`<button data-do="${k}" aria-pressed="${kind===k}">${t}</button>`).join('')}</div>`;
 function paintEditor(mode='visual',notice=''){
   const s=editState,{kind,key,i,v}=s;
   s.mode=mode;
   const layout=kind==='layout',isNew=!layout&&i===rowsOf(kind).length;
-  article.innerHTML=`<div class="editNav">${[['card','档案'],['line','关联'],['layout','布局']].map(([k,t])=>`<button data-do="${k}" aria-pressed="${kind===k}">${t}</button>`).join('')}</div>
+  article.innerHTML=`${editorTabs(kind)}
     ${layout?'':`<div class="selectEntry"><select aria-label="选择编辑条目" id="entry">${selectOptions(kind,i)}${isNew?'<option selected value="'+i+'">新增条目</option>':''}</select><button data-do="new">＋ 新增</button></div>
+    ${kind==='card'&&!isNew?`<div class="cardTools"><button data-do="reuse">放入新图板</button><button data-do="remove">移出本板</button><button class="danger" data-do="delete">删除档案</button></div>
+    ${state.slots.filter(refs=>refs.includes(key)).length>1?'<p class="sharing">此档案由多张图板共用，修改内容会同步到各板。</p>':''}`:''}
     <div class="editNav modes">${[['visual','可视编辑'],['md','Markdown'],['preview','预览']].map(([id,name])=>`<button data-do="${id}" aria-pressed="${mode===id}">${name}</button>`).join('')}</div>`}
     <div id="editBody">${layout||mode==='preview'?preview(kind,v):mode==='md'?
       `<textarea id="markdown" aria-label="Markdown" spellcheck="false">${html(s.md??toMarkdown(kind,v))}</textarea>
@@ -211,16 +238,24 @@ function paintEditor(mode='visual',notice=''){
       <p class="hint">${kind==='card'?'用 # 标明标题，属性下方空一行。用 > 引用题记，再空一行写正文。插图单独保留。':'端点可填 [[作品名]] 或 [[本板序号]]。类型可填同构、转译或倒置。'}</p>`:visualForm(kind,v,i)}</div>
     <div id="versions"></div>
     <div class="row"><button data-do="history">版本记录</button><button data-do="discard">放弃草稿</button><a href="${gitLog}" target="_blank" rel="noopener">GitHub 历史</a></div>
-    <div class="editFoot"><div id="editMessage" role="status"></div><button id="sendEdit" data-do="review" ${isHosted?'':'disabled'}>发布修改</button></div>`;
+    <div class="editFoot"><div id="editMessage" role="status"></div><button id="sendEdit" data-do="review" >${isHosted?'发布修改':'保存到本机'}</button></div>`;
   message(notice||syncLabel(key));
   article.scrollTop=0;
 }
-function openCurator(kind='card',i=0,notice=''){
+function openCurator(kind='card',i,notice=''){
   if(busy)return;
+  if(kind==='line'&&records.filter((_,j)=>visible(j)).length<2)return manage('boards',null,'至少需要两张可见卡片才能添加关联。');
+  if(kind!=='layout'&&(i==null||i<rowsOf(kind).length&&!eligible(kind,i))){
+    i=rowsOf(kind).findIndex((_,j)=>eligible(kind,j));
+    if(i<0)i=rowsOf(kind).length;
+  }
   if(!drawer.classList.contains('editing'))lastFocus=selected||$('#curate');
   if(kind==='layout')i=Number(portrait);
   const key=keyOf(kind,i), saved=kind!=='layout'&&localDraft(key);
   const v=kind==='layout'?{points:pos.map(pair=>pair.map(Math.round))}:saved?.v||getData(key);
+  if(kind==='line'&&!saved&&i===relations.length){
+    [v.a,v.b]=records.map((_,j)=>j).filter(visible);
+  }
   editState={key,kind,i,v,base:saved?.base??revOf(key),md:saved?.md??null};
   drawer.inert=false;drawer.classList.add('open','editing');
   $('#panel-title').innerHTML='策展模式<small>Curator</small>';
@@ -266,14 +301,14 @@ function checkDraft(){
   const {kind,key,i}=editState;
   const v=getDraft();
   validateEdit(key,v);
-  if(kind==='line'&&(!records[v.a]||!records[v.b]))throw Error('请选择本板已有的单元。');
+  if(kind==='line'&&(!visible(v.a)||!visible(v.b)))throw Error('请选择本板已有的单元。');
   if(kind!=='layout'&&i<rowsOf(kind).length&&Object.entries(getData(key)).every(([k,t])=>JSON.stringify(t)===JSON.stringify(v[k])))throw Error('内容还没有改动。');
   return v;
 }
 async function historyView(s){
   const box=$('#versions');
   box.innerHTML='<p>读取历史版本…</p>';
-  const rows=isHosted?await readJSON(API+'/history?key='+encodeURIComponent(s.key)):[];
+  const rows=isHosted?await readJSON(API+'/history?key='+encodeURIComponent(s.key)):localRows().filter(row=>row.key===s.key);
   if(s!==editState)return;
   if(s.kind==='layout'||original(s.key).title)rows.push({rev:0,value:original(s.key)});
   s.history=rows;
@@ -291,8 +326,7 @@ async function publishEdit(s){
   article.inert=true;$('#close').disabled=true;
   message('正在提交公开修改…');
   try{
-    const res=await fetch(API+'/atlas',{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,base,value:s.v}),signal:AbortSignal.timeout(20000)});
-    const data=await res.json();
+    const {data,...res}=await submitChange(key,base,s.v);
     if(res.status===409){
       const newer=await readJSON(API+'/history?key='+encodeURIComponent(key));
       const top=newer[0];validateEdit(key,top.value);
@@ -306,8 +340,9 @@ async function publishEdit(s){
     closePanel();
     applyRows([data],true);
     busy=false;
-    openCurator(s.kind,s.i,'第 '+data.rev+' 版已公开，等待 GitHub 自动同步。');
-    if(s.kind!=='layout')paintEditor('preview','第 '+data.rev+' 版已公开，等待 GitHub 自动同步。');
+    const notice=isHosted?'第 '+data.rev+' 版已公开，等待 GitHub 自动同步。':'已保存在此浏览器。';
+    openCurator(s.kind,s.i,notice);
+    if(s.kind!=='layout')paintEditor('preview',notice);
     refresh();
   }catch(e){
     message(e instanceof TypeError||e.name==='TimeoutError'?'未确认发布结果。请先检查版本记录，草稿已保留。':e.message,true);
@@ -317,6 +352,9 @@ async function editorClick(e){
   const btn=e.target.closest('[data-do]');if(!btn||busy)return;
   const a=btn.dataset.do,s=editState,{kind,key,i}=s;
   try{
+    if(a==='boards')return manage();
+    if(a==='reuse')return manage('create',key);
+    if(a==='remove'||a==='delete')return confirmRemoval(a==='delete'?key.replace(':card:',':trash:'):itemKey(volume,'hide',i),true);
     if(['card','line','layout'].includes(a))return openCurator(a);
     if(a==='new'){
       if(rowsOf(kind).length>=(kind==='card'?32:80))throw Error('本板条目数已到上限');
@@ -343,13 +381,14 @@ async function editorClick(e){
     if(a==='review'){
       const v=checkDraft();
       paintEditor('preview');
-      $('#sendEdit').dataset.do='send';$('#sendEdit').textContent='确认公开发布';
+      $('#sendEdit').dataset.do='send';$('#sendEdit').textContent=isHosted?'确认公开发布':'确认本地保存';
       $('#versions').innerHTML='<p class="warning">所有人都能看到这次修改。内容会保存在公开的 GitHub 提交历史里，请勿填写个人隐私。仅上传有权公开的图片。</p>';
-      message('网站立即更新，GitHub 会自动收录。');
+      if(!isHosted)$('#versions').textContent='这些变更只保存在本浏览器，不会同步到网站。';
+      message(isHosted?'网站立即更新，GitHub 会自动收录。':'本地模式');
       article.scrollTop=article.scrollHeight;
       return;
     }
-    if(a==='send'&&isHosted)return await publishEdit(s);
+    if(a==='send')return await publishEdit(s);
     if(['visual','md','preview'].includes(a)){
       if(a!=='md')getDraft();
       if(a==='preview')validateEdit(key,s.v);
