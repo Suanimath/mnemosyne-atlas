@@ -7,7 +7,7 @@ const html=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'
 const baseAtoms=atoms.slice(),baseCards=structuredClone(catalog),baseLinks=structuredClone(edges);
 const typesCN=Object.fromEntries(Object.entries(types).map(([k,v])=>[v[0],k]));
 const revisions=new Map(),draftCache=new Map();
-const keyOf=(kind,i,side=volume)=>[side,kind,i].join(':');
+const keyOf=(kind,i)=>['0',kind,i].join(':');
 const rowsOf=kind=>kind==='card'?records:relations;
 let online=false, editState, busy=false, githubRev=0, pendingDraw=false;
 window.atlasLayout=catalog.map(()=>[]);
@@ -26,6 +26,8 @@ const revOf=key=>revisions.get(key)?.rev||0;
 function applyRows(rows,force=false){
   let redraw=force;
   for(const row of rows){
+    const [b]=String(row.key).split(':');
+    if(+b>=catalog.length)continue;
     validateEdit(row.key,row.value);
     if(!Number.isSafeInteger(row.rev)||row.rev<=revOf(row.key))continue;
     revisions.set(row.key,row);
@@ -169,14 +171,14 @@ function visualForm(kind,v,i){
     ${fieldControl('title',v,'关联标题')}${fieldControl('note',v,'策展短评')}`;
   return `${fieldControl('title',v,'作品名')}<div class="pair">${fieldControl('author',v)}${fieldControl('field',v)}</div>
     ${fieldControl('latin',v)}${fieldControl('tags',v,'单元原子 · 用顿号分隔，可增删或改名')}
-    ${fieldControl('excerpt',v,time?'笔记摘句':culture?'题记':'原典切片')}${fieldControl('note',v)}
+    ${fieldControl('excerpt',v,'题记')}${fieldControl('note',v)}
     ${fieldControl('source',v,'出处说明')}${fieldControl('figure',v,'图式标题')}
     <div class="photo"><span id="thumb">${v.image?`<img alt="插图" src="${html(v.image)}">`:art(i)}</span>
     <label class="pick">上传插图<input hidden type="file" name="picture" accept="image/png,image/jpeg,image/webp"></label>
     <button data-do="unphoto">恢复原图</button></div>`;
 }
 function preview(kind,v){
-  if(kind==='layout')return `<h2>${titles[volume]}</h2>
+  if(kind==='layout')return `<h2>${titles[0]}</h2>
     <p>发布当前${portrait?'竖屏':'横屏'}的 ${v.points.length} 张卡片位置。只记录相对位置，不影响另一种屏幕方向。</p>
     <button class="subtle" data-do="back">回到展板拖动卡片</button>`;
   if(kind==='line')return `<h2>${html(v.title)}</h2><p>${sample(v.type)}${types[v.type][0]}</p>

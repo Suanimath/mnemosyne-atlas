@@ -12,22 +12,18 @@ $('#sky').innerHTML = `${rings([192,272,278,301,447,453])}${rays(180,281,i=>i%5?
 <g stroke-dasharray="2 7">${rings([185,328,436])}<path d="M-585 0h1170M0 -585v1170M-440 -440 440 440M-440 440 440 -440"/></g>
 <g opacity=".7">${repeat(12,i=>`<g transform="rotate(${i*30})"><path d="M0 192v255"/><circle cy="301" r="4"/><path d="M-8 447h16M0 437v20"/></g>`)}</g>`;
 const sample = type => `<svg class="sample ${type}" aria-hidden="true" viewBox="0 0 46 18"><path class="wire" d="M1 9h44"/><path d="M23 5l4 4-4 4-4-4Z" fill="#201d18"/></svg>`;
-const catalog=[ideaRecords,cultureRecords,timeRecords],edges=[ideaRelations,cultureRelations,timeRelations];
-const titles=['观念史与跨媒介形式','文化与记忆','时间的形状'];
-const routes=['#ideas','#culture','#time'];
-const currentBoard=()=>Math.max(0,routes.indexOf(location.hash));
-let volume,culture,time,records,relations,cards,lines,halfWidth,halfHeight;
+const catalog=[allRecords],edges=[allRelations];
+const titles=['观念星丛'];
+const routes=['#atlas'];
+const currentBoard=()=>0;
+let volume,records,relations,cards,lines,halfWidth,halfHeight;
 const art = i => records[i]?.image
   ? `<span class="plate uploaded" style="background-image:url(${records[i].image})"></span>`
-  : i>=(culture?11:6) ? '<span class="plate etching" style="--x:100%;--y:100%"></span>' : culture
-  ? `<span class="plate etching" style="--x:${i%3*50}%;--y:${Math.floor(i/3)*100/3}%"></span>`
-  : `<span class="plate" style="--x:${i%2*100}%;--y:${Math.floor(i/2)*50}%"></span>`;
-const cardNumber=i=>i<(culture?11:6)?num(i+[0,6,17][volume]):('ABC'[volume]+num(i));
+  : `<span class="plate" style="--x:${i%2*100}%;--y:${(Math.floor(i/2)%3)*50}%"></span>`;
+const cardNumber=i=>num(i);
 const meta = i => `<span class="meta">Nº ${cardNumber(i)}<i></i>${records[i].field}</span>`;
 function cardBody(r,i){
-  if(!culture)return `${meta(i)}<strong>${r.title}</strong><em>${r.latin}</em>`;
-  return `<strong class="${r.title.length>10?'long':''}">${r.title}</strong>
-    <span class="meta">Nº ${cardNumber(i)}<i></i><em>${r.author}</em></span>`;
+  return `${meta(i)}<strong>${r.title}</strong><em>${r.author}${r.latin?' · '+r.latin:''}</em>`;
 }
 const tag = i => `<button data-atom="${i}" class="tag">${i<0?'全部':atoms[i]}</button>`;
 $('#legend').innerHTML = Object.entries(types).map(([key,[name,alias]])=>
@@ -36,21 +32,16 @@ const savedViews = new Map();
 function mount(next, filter) {
   closePanel();
   if (cards) {
-    savedViews.set(volume,{pos,scale,x,y,width,height,active,moved:cards.map(c=>c.moved)});
+    savedViews.set(0,{pos,scale,x,y,width,height,active,moved:cards.map(c=>c.moved)});
   }
   document.body.classList.remove('rearranged');
-  volume=next;
-  culture=volume===1;
-  time=volume===2;
-  records=catalog[volume];
-  relations=edges[volume];
-  document.body.classList.toggle('time',time);
-  document.body.classList.toggle('culture',culture);
-  document.title='Ideenkonstellation · '+titles[volume];
-  document.querySelectorAll('#volumes a').forEach((a,i)=>a.setAttribute('aria-current',i===volume?'page':'false'));
+  volume=0;
+  records=catalog[0];
+  relations=edges[0];
+  document.title='Ideenkonstellation · '+titles[0];
   const ids=atoms.map((_,i)=>i).filter(i=>records.some(r=>r.ids.includes(i)));
-  const prev=savedViews.get(volume);
-  active=filter??(ids.includes(active)?active:prev?.active===12?-1:prev?.active??-1);
+  const prev=savedViews.get(0);
+  active=filter??(ids.includes(active)?active:prev?.active??-1);
   document.body.classList.toggle('many-atoms',ids.length>13||ids.some(id=>atoms[id].length>6));
   $('#atoms').innerHTML=tag(-1)+ids.map(tag).join('');
   $('#atoms').scrollLeft=0;
@@ -107,7 +98,7 @@ function drawLine(i){
   const [a,b]=relations[i], line=lines[i];
   const [ax,ay]=pos[a], [bx,by]=pos[b];
   const dx=bx-ax,dy=by-ay,d=Math.hypot(dx,dy)||1;
-  const bends = time ? [-14,16,12,-12,20,-18,14] : culture ? [12,-14,-15,portrait?-18:108,8,-10,16,-13,10,18] : [-30,-18,11,23,-34,92,-92];
+  const bends = [-30,-18,11,23,-34,92,-92, 12,-14,-15,-18,8,-10,16,-13,10,18, -14,16,12,-12,20,-18,14];
   const bend=bends[i]||0;
   const cx=(ax+bx)/2-bend*dy/d, cy=(ay+by)/2+bend*dx/d;
   function edge(px,py){
@@ -129,36 +120,22 @@ function moveCard(i){
 }
 function arrange(){
   const w=board.clientWidth,h=board.clientHeight;
-  const vertical=w/h<(culture?1.02:1.21);
+  const vertical=w/h<1.2;
   if(w===width&&h===height)return;
   const reset=!pos.length||portrait!==vertical;
   portrait=vertical;width=w;height=h;
   board.classList.toggle('tall',portrait);
   halfWidth=cards[0].offsetWidth/2;
   halfHeight=cards[0].offsetHeight/2;
-  let layout;
-  if(culture){
-    // Two chains meet at Warburg. The three views of kingship form a triangle.
-    layout=portrait?
-      [[174,0],[161,-208],[-168,0],[-161,-206],[-172,-420],[165,-420],[-169,419],[169,419],[0,626],[-172,214],[162,214]]:
-      [[91,0],[71,-248],[-247,14],[-601,-8],[-614,-263],[-268,-239],[455,-227],[476,233],[622,1],[-423,239],[-27,252]];
-    const fitScale=Math.min((w-26)/(portrait?632:1564),(h-(portrait?78:60))/(portrait?1210:733));
-    const spread=clamp(w/fitScale/(portrait?670:1590),1,portrait?1.13:1.24);
-    layout=layout.map(([px,py])=>[px*spread,py]);
-    base=fitScale;
-  }else{
-  base=Math.min((w-24)/(portrait?632:1170),(h-60)/(portrait?899:605));
-  const spread=clamp(w/base/1190,1,1.22);
-  layout=portrait&&time?[[-162,-316],[-173,0],[162,-302],[162,-10],[-162,297],[162,311]]:portrait?[[-162,-316],[162,-302],[-162,297],[-162,-10],[162,0],[162,311]]:
-   [[-434,-112],[-33,-176],[-370,176],[46,133],[379,-137],[438,159]].map(([px,py])=>[px*spread,py]);
-  }
-  const custom=window.atlasLayout?.[volume]?.[Number(portrait)];
-  const count=layout.length;
-  while(layout.length<records.length){
-    const j=layout.length-count, cols=portrait?2:3;
-    layout.push([(j%cols-(cols-1)/2)*348, Math.max(...layout.slice(0,count).map(pt=>pt[1]))+(1+Math.floor(j/cols))*288]);
-  }
-  if(custom)layout=layout.map((point,i)=>custom[i]||point);
+  const n=records.length, cols=portrait?3:5;
+  const gapX=portrait?340:360, gapY=portrait?300:310;
+  const rows=Math.ceil(n/cols);
+  const layout=Array.from({length:n},(_,i)=>{
+    const c=i%cols, r=Math.floor(i/cols);
+    return [(c-(cols-1)/2)*gapX, (r-(rows-1)/2)*gapY];
+  });
+  const custom=window.atlasLayout?.[0]?.[Number(portrait)];
+  if(custom)layout.forEach((p,i)=>{if(custom[i]){p[0]=custom[i][0];p[1]=custom[i][1];}});
   if(reset) pos=layout;
   else pos=layout.map(([px,py],i)=>cards[i].moved?pos[i]:[px,py]);
   if(reset) cards.forEach(c=>c.moved=false);
@@ -182,10 +159,6 @@ $('#percent').onclick=()=>zoom(base);
 $('#minus').onclick=()=>zoom(scale/1.2);
 $('#plus').onclick=()=>zoom(scale*1.2);
 $('#reset').onclick=()=>{document.body.classList.remove('rearranged');closePanel();pos=[];width=0;off.clear();active=-1;arrange();highlight();$('#atoms').scrollLeft=0;};
-window.addEventListener('hashchange',()=>{
-  const next=currentBoard();
-  if(next!==volume)mount(next);
-});
 mount(currentBoard());
 new ResizeObserver(arrange).observe(board);
 
@@ -281,25 +254,26 @@ const timeDiagrams=[
   rings([7,32,36])+rays(6,7,()=>25)+'<path d="M18 -9 65 -33 54 -34M65 -33 60 -23"/>',
   '<path d="M-65 0H65L55 -8 M65 0 55 8 M58 -7Q0 -64 -58 -7L-46 -8M-58 -7 -58 -18"/>'+repeat(5,i=>`<circle cx="${i*26-55}" r="4"/>`)
 ];
-const figures=[diagrams,cultureDiagrams,timeDiagrams];
+const figures=diagrams.concat(cultureDiagrams,timeDiagrams);
 // Each comparison appears at both ends, independently of the local line filters.
 const comparisons=[
-  [1,10,0,0,'潘诺夫斯基在《图像学研究》中专章讨论佛罗伦萨和意大利北部的新柏拉图主义。回到普罗提诺，再看古代哲学怎样进入文艺复兴的图像。'],
-  [2,0,1,0,'把同一个姿势的两幅画钉在一起，眼睛很快就会从一张跳到另一张。树轮的追问恰好从这里开始。目光在一瞬间越过的路，当年的画师靠什么走完？'],
-  [2,2,1,0,'瓦尔堡可以挪动一张图，试试空隙变宽以后读出了什么。壁画的缺口却挪不动。一个空白可以由编者安排，另一个得先追问它怎样留下。'],
-  [2,1,1,4,'记忆宫殿要人沿熟悉的房间依次取回观念。试把窟中的壁画全抄在一张纸上，图像还在，绕行时迟一步才看见的东西还在吗？'],
-  [2,3,0,5,'把一页纸逐行念出，怎样让人听见几件事同时发生？策兰让反复出现的句子彼此追赶，特德·姜让母亲的回忆走在女儿出生之前。'],
-  [2,4,0,0,'一幅图上的“上方”许诺了什么？在普罗提诺那里，向上回溯使人接近根源。在生死轮中，即使已经置身天界，仍然没有离开轮回。'],
-  [2,5,0,3,'依洛维特的读法，革命在历史叙述里占据了末日审判曾经占据的位置。拿这条类比重读马克思，劳动、所有制和人的实践，有多少能被“救赎”一词说明？'],
-  [2,5,1,2,'编者读洛维特时又回到了布克哈特。若个体的觉醒既让人获得自由，也给野心以可乘之机，文艺复兴还适合只用“黎明”来命名吗？']
+  [16,0,'潘诺夫斯基在《图像学研究》中专章讨论佛罗伦萨和意大利北部的新柏拉图主义。回到普罗提诺，再看古代哲学怎样进入文艺复兴的图像。'],
+  [17,6,'把同一个姿势的两幅画钉在一起，眼睛很快就会从一张跳到另一张。树轮的追问恰好从这里开始。目光在一瞬间越过的路，当年的画师靠什么走完？'],
+  [19,6,'瓦尔堡可以挪动一张图，试试空隙变宽以后读出了什么。壁画的缺口却挪不动。一个空白可以由编者安排，另一个得先追问它怎样留下。'],
+  [18,10,'记忆宫殿要人沿熟悉的房间依次取回观念。试把窟中的壁画全抄在一张纸上，图像还在，绕行时迟一步才看见的东西还在吗？'],
+  [20,5,'把一页纸逐行念出，怎样让人听见几件事同时发生？策兰让反复出现的句子彼此追赶，特德·姜让母亲的回忆走在女儿出生之前。'],
+  [21,0,'一幅图上的“上方”许诺了什么？在普罗提诺那里，向上回溯使人接近根源。在生死轮中，即使已经置身天界，仍然没有离开轮回。'],
+  [22,3,'依洛维特的读法，革命在历史叙述里占据了末日审判曾经占据的位置。拿这条类比重读马克思，劳动、所有制和人的实践，有多少能被“救赎”一词说明？'],
+  [22,8,'编者读洛维特时又回到了布克哈特。若个体的觉醒既让人获得自由，也给野心以可乘之机，文艺复兴还适合只用“黎明”来命名吗？']
 ];
 function bridge(i){
-  const links=comparisons.map(([a,u,b,v,note])=>{
-    if(volume===b&&i===v){b=a;v=u}
-    else if(volume!==a||i!==u)return '';
-    return `<p>${note}</p><button class="endpoint" data-volume="${b}" data-across="${v}">${num(b)}　${catalog[b][v].title}<span>↗</span></button>`;
-  }).join('');
-  return links?'<h3>跨板对读</h3>'+links:'';
+  const links=comparisons
+    .filter(([a,b])=>a===i||b===i)
+    .map(([a,b,note])=>{
+      const other=a===i?b:a;
+      return `<p>${note}</p><button class="endpoint" data-open="${other}">${art(other)}${records[other].title}<span>↗</span></button>`;
+    }).join('');
+  return links?'<h3>关联对读</h3>'+links:'';
 }
 const endpoint=i=>`<button class="endpoint" data-open="${i}">${art(i)}${records[i].title}<span>↗</span></button>`;
 function openPanel(el){
@@ -310,12 +284,11 @@ function openPanel(el){
   const guide=el===$('#guide');
   $('#panel-title').innerHTML=guide?'图集导览<small>Ideenkonstellation</small>':'间隔批注<small>Zwischenraum</small>';
   if(guide){
-    article.innerHTML=`<h2>${titles[volume]}</h2>
+    article.innerHTML=`<h2>${titles[0]}</h2>
     <p>瓦尔堡将图像钉在黑布上，让相隔几个世纪的作品互相照亮。借用洛夫乔伊的“单元观念”，这张展板把思想片段和形式母题编进同一份索引。</p>
     <h3>从一个原子开始</h3>
-    <p>${time?'试选“同时性”，从克孜尔券顶的菱格走到特德·姜笔下的文字。再点击两张卡片之间的菱形，读一读眼睛与脚步各自的速度。':culture?'试选“神圣王权”，沿着三角形的三条边，读一读病人、法学家和小说家如何辨认国王。':'试选“目的论复归”，看看哪些档案同时亮起。点选连线或菱形，阅读它们的相似与分歧。'}</p>
-    <div class="tags">${time?tag(27)+tag(24):culture?tag(19)+tag(17):tag(0)+tag(7)}${tag(12)}</div>
-    <h3>跨板对读</h3><p>选择“历史时间”后，切换上方三张展板，即可对照黑格尔、马克思、本雅明与洛维特等人对历史进程的不同理解。</p>
+    <p>试选一个单元原子，看看哪些档案同时亮起。点选连线或菱形，阅读它们的相似与分歧。</p>
+    <div class="tags">${tag(0)+tag(19)+tag(12)}</div>
     <h3>本板目录</h3>${records.map((r,i)=>`<button class="endpoint" data-open="${i}">${r.title}<span>${r.author}</span></button>`).join('')}
     <h3>关系图例</h3>
     ${Object.entries(types).map(([t,[name,alias,,desc]])=>`<p>${sample(t)}${name} / ${alias}<br>${desc}</p>`).join('')}
@@ -324,18 +297,20 @@ function openPanel(el){
     <h3>操作展板</h3>
     <p>点击卡片打开档案，拖动卡片改变排列。拖动空白处平移，用滚轮或双指缩放。点击顶部图例可单独隐藏或显示一类连线。</p>
     <p>选择“全部”取消筛选。底部取景框可找回全部卡片，回转箭头恢复初始展板。按 Esc 退出批注或筛选。</p>
-    <h3>编目说明</h3><p>原子归类和连线是策展解读。第二板的题记沿用编者提供的中文表述，转译线表示母题的跨媒介对读，不据此推断托尔金读过相连的两本史著。卡片插图为 AI 生成的仿版画，几何图式为形式示意。第三板据编者读书笔记整理，摘句来自札记与随笔。跨板对读是策展联想，不主张历史影响关系。</p>`;
+    <h3>编目说明</h3><p>原子归类和连线是策展解读。转译线表示母题的跨媒介对读，不据此推断直接师承。卡片插图为 AI 生成的仿版画，几何图式为形式示意。摘句来自札记与随笔。对读是策展联想，不主张历史影响关系。</p>`;
   }else if(el.dataset.card!=null){
     const i=+el.dataset.card,r=records[i];
     article.innerHTML=`${meta(i)}<h2>${r.title}</h2><em>${r.author}${r.latin?" · "+r.latin:""}</em>
-      ${volume?`${r.excerpt?`<h3>${time?'笔记摘句':'题记'}</h3><blockquote>${r.excerpt}</blockquote>`:''}<p>${r.note}</p><h3>阅读线索</h3>`:`<h3>原典切片</h3><blockquote>${r.excerpt}</blockquote>`}${link(r.url,r.source)}
-      ${r.figure&& figures[volume][i]?`<figure><svg viewBox="-80 -46 160 92">${figures[volume][i]}</svg><figcaption>FIG. ${cardNumber(i)}<br>${r.figure}</figcaption></figure>`:(r.image?art(i):'')}
-      ${volume?'':`<p>${r.note}</p>`}<h3>单元原子</h3><div class="tags">${r.ids.map(tag).join('')}</div>
+      ${r.excerpt?`<h3>题记</h3><blockquote>${r.excerpt}</blockquote>`:''}
+      <p>${r.note}</p>
+      <h3>阅读线索</h3>${link(r.url,r.source)}
+      ${r.figure&&figures[i]?`<figure><svg viewBox="-80 -46 160 92">${figures[i]}</svg><figcaption>FIG. ${cardNumber(i)}<br>${r.figure}</figcaption></figure>`:(r.image?art(i):'')}
+      <h3>单元原子</h3><div class="tags">${r.ids.map(tag).join('')}</div>
       <h3>关联批注</h3>${relations.map(([a,b,t,heading],j)=>a===i||b===i?`<button class="endpoint" data-relation="${j}">${sample(t)}${heading}<span>↗</span></button>` :'').join('')}${bridge(i)}`;
   }else{
     const i=+el.dataset.line,[a,b,t,title,note,url]=relations[i];
     const common=records[a].ids.filter(n=>records[b].ids.includes(n));
-    article.innerHTML=`<div class="meta">REL. ${num(i+[0,7,17][volume])}<i></i>${types[t][0]} / ${types[t][1]}${sample(t)}</div>
+    article.innerHTML=`<div class="meta">REL. ${num(i)}<i></i>${types[t][0]} / ${types[t][1]}${sample(t)}</div>
     <h2>${title}</h2><em>${types[t][2]}</em>
     ${endpoint(a)}${endpoint(b)}<h3>策展短评</h3><p>${note}</p>
     ${url?link(url,'马克思《资本论》第一卷第二版跋'):''}
@@ -372,14 +347,7 @@ $('#guide').onclick=()=>openPanel($('#guide'));
 $('#close').onclick=closePanel;
 const readClick=$('#atoms').onclick=article.onclick=e=>{
   const target=e.target.closest('button');if(!target)return;
-  const {atom,open,relation,across}=target.dataset;
-  if(across!=null){
-    const next=Number(target.dataset.volume);
-    location.hash=routes[next];
-    mount(next,-1);
-    openPanel(cards[+across]);
-    return;
-  }
+  const {atom,open,relation}=target.dataset;
   if(atom!=null)choose(+atom);
   if(open!=null)openPanel(cards[+open]);
   if(relation!=null)openPanel(lines[+relation]);
