@@ -18,7 +18,8 @@ const currentBoard=()=>state.names.findIndex((_,b)=>route(b)===location.hash);
 const route=b=>b?'#board-'+(b+1):'#atlas';
 let volume,records,relations,cards,lines,halfWidth,halfHeight;
 const visible=i=>state.shown(volume,i);
-const lineVisible=([a,b])=>visible(a)&&visible(b);
+const lineRemoved=i=>state.removedLines.has(itemKey(volume,'line',i));
+const lineVisible=i=>!lineRemoved(i)&&relations[i].slice(0,2).every(visible);
 function sourceIndex(ref){
   return ref?.startsWith('0:card:')?Number(ref.split(':')[2]):-1;
 }
@@ -66,7 +67,7 @@ function mount(next, filter) {
   $('#atoms').innerHTML=tag(-1)+ids.map(tag).join('');
   $('#atoms').scrollLeft=0;
 $('#cards').innerHTML = records.map((r,i)=>!visible(i)?'<span hidden></span>':`<button class="card" data-card="${i}" aria-label="${r.title} · ${r.author}">${art(i)}<span class="pin"></span>${cardBody(r,i)}</button>`).join('');
-$('#threads').innerHTML = relations.map(([a,b,t,title],i)=>!visible(a)||!visible(b)?'<g></g>':
+$('#threads').innerHTML = relations.map(([a,b,t,title],i)=>!lineVisible(i)?'<g></g>':
   `<g role="button" aria-label="${types[t][0]} · ${title}" tabindex="0" data-line="${i}" class="thread ${t}"><title>${types[t][0]} · ${title}</title>
   <path class="wire"/><path class="hit"/><circle r="4" fill="#241c15"/><circle r="4" fill="#241c15"/>
   <g class="marker"><circle r="16" stroke="none" fill="transparent"/><path class="jewel" d="M0 -9 9 0 0 9 -9 0Z" fill="#191715"/><path fill="currentColor" d="M0 -3 3 0 0 3 -3 0Z"/></g></g>`).join('');
@@ -95,7 +96,7 @@ function highlight(){
     el.classList.toggle('selected',selected===el);
   });
   lines.forEach((el,i)=>{
-    if(!lineVisible(relations[i]))return;
+    if(!lineVisible(i))return;
     const [a,b,t]=relations[i], bright=matches(a)&&matches(b);
     el.style.display=off.has(t)?'none':'';
     el.classList.toggle('dim',!bright);
@@ -116,7 +117,7 @@ function renderView(){
   $('#plus').disabled=scale>=Math.max(2,base*4);
 }
 function drawLine(i){
-  if(!lineVisible(relations[i]))return;
+  if(!lineVisible(i))return;
   const [a,b]=relations[i], line=lines[i];
   const [ax,ay]=pos[a], [bx,by]=pos[b];
   const dx=bx-ax,dy=by-ay,d=Math.hypot(dx,dy)||1;
@@ -328,7 +329,7 @@ function openPanel(el){
     <h3>本板目录</h3>${records.map((r,i)=>!visible(i)?'':`<button class="endpoint" data-open="${i}">${r.title}<span>${r.author}</span></button>`).join('')}
     <h3>关系图例</h3>
     ${Object.entries(types).map(([t,[name,alias,,desc]])=>`<p>${sample(t)}${name} / ${alias}<br>${desc}</p>`).join('')}
-    <h3>图板与档案</h3><p>点顶部的「＋」新增图板，勾选卡片后即可编排。各板共享档案正文，布局和连线独立。编辑档案时可从本板移除或从全部图板删除。在「策展 → 图板」中可恢复。</p><h3>共同策展</h3><p>打开任一档案或关联，点“编辑”即可修改。可视编辑和 Markdown 共用一份草稿。修改原子名称只影响当前卡片，上传的插图会裁成横幅。请勿上传私人或无权公开的内容。</p>
+    <h3>图板与档案</h3><p>点顶部的「＋」新增图板，勾选卡片后即可编排。各板共享档案正文，布局和连线独立。编辑档案时可从本板移除或从全部图板删除。编辑关联时可单独删除一条连线。到「策展 → 图板」中可恢复档案和关联。</p><h3>共同策展</h3><p>打开任一档案或关联，点“编辑”即可修改。可视编辑和 Markdown 共用一份草稿。修改原子名称只影响当前卡片，上传的插图会裁成横幅。请勿上传私人或无权公开的内容。</p>
     <p>点击“发布修改”预览，再确认公开。网站接受后立即生效，其他读者可刷新查看。GitHub 每五分钟检查一次新版本，实际写入时间取决于任务排队。可从版本记录载入旧稿并重新发布。</p>
     <h3>操作展板</h3>
     <p>点击卡片打开档案，拖动卡片改变排列。拖动空白处平移，用滚轮或双指缩放。点击顶部图例可单独隐藏或显示一类连线。</p>
@@ -342,7 +343,7 @@ function openPanel(el){
       <h3>阅读线索</h3>${link(r.url,r.source)}
       ${r.figure&&figure?`<figure><svg viewBox="-80 -46 160 92">${figure}</svg><figcaption>FIG. ${cardNumber(i)}<br>${r.figure}</figcaption></figure>`:(r.image?art(i):'')}
       <h3>单元原子</h3><div class="tags">${r.ids.map(tag).join('')}</div>
-      <h3>关联批注</h3>${relations.map(([a,b,t,heading],j)=>(a===i||b===i)&&lineVisible(relations[j])?`<button class="endpoint" data-relation="${j}">${sample(t)}${heading}<span>↗</span></button>` :'').join('')}${bridge(i)}`;
+      <h3>关联批注</h3>${relations.map(([a,b,t,heading],j)=>(a===i||b===i)&&lineVisible(j)?`<button class="endpoint" data-relation="${j}">${sample(t)}${heading}<span>↗</span></button>` :'').join('')}${bridge(i)}`;
   }else{
     const i=+el.dataset.line,[a,b,t,title,note,url]=relations[i];
     const common=records[a].ids.filter(n=>records[b].ids.includes(n));

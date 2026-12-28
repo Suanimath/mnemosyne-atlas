@@ -7,13 +7,13 @@ const getRecord=ref=>{
 };
 const liveCount=b=>state.slots[b].filter((_,i)=>state.shown(b,i)).length;
 const scopeText=()=>isHosted?'所有访客可见 · 自动同步至 GitHub':'仅保存在此浏览器';
-function boardPanel(content,foot='',notice=''){
+function boardPanel(content,foot='',notice='',tab='boards'){
   if(!drawer.classList.contains('editing'))lastFocus=selected||document.activeElement;
   drawer.inert=false;
   drawer.classList.add('open','editing');
   $('#panel-title').innerHTML='策展模式<small>Curator</small>';
   article.oninput=article.onchange=null;
-  article.innerHTML=editorTabs('boards')+content+
+  article.innerHTML=editorTabs(tab)+content+
     '<div class="editFoot"><div id="editMessage" role="status"></div>'+foot+'</div>';
   article.onclick=e=>{
     const a=e.target.closest('[data-do]')?.dataset.do;
@@ -33,16 +33,21 @@ function manage(mode='boards',preselect=null,notice=''){
     const key=itemKey(volume,'hide',i);
     return state.hidden.has(key)&&!state.trash.has(ref)?entry(key,ref):'';
   }).join('');
+  const removedLinks=relations.map(([a,b,type,title],i)=>!lineRemoved(i)?'':
+    `<button class="endpoint" data-restore-line="${i}">${sample(type)}<b class="removedTitle">${title}<small>${records[a].title} × ${records[b].title}</small></b><span>恢复</span></button>`).join('');
   const deleted=[...state.trash].map(ref=>entry(ref.replace(':card:',':trash:'),ref)).join('');
   boardPanel(`<div class="row"><button data-do="create">＋ 新增图板</button><button data-do="add">＋ 选用已有卡片</button></div>
     <h3>图板目录</h3>
     ${state.names.map((name,b)=>`<button class="endpoint boardRow" data-to="${b}" aria-current="${volume===b}"><small>${num(b)}</small>${html(name)}<span>${liveCount(b)} 张 ${volume===b?'· 当前':'↗'}</span></button>`).join('')}
     <h3>从本板移出</h3>${withdrawn||'<p class="muted">本板暂无移出的卡片。</p>'}
-    <h3>回收站 · 所有图板</h3>${deleted||'<p class="muted">暂无已删除档案。</p>'}`,'',notice);
+    <h3 id="lineBin">关联回收站 · 本板</h3>${removedLinks||'<p class="muted">本板暂无已删除关联。</p>'}
+    <h3>档案回收站 · 所有图板</h3>${deleted||'<p class="muted">暂无已删除档案。</p>'}`,'',notice);
   article.querySelectorAll('[data-to]').forEach(btn=>btn.onclick=()=>{
     const b=+btn.dataset.to;
     closePanel();location.hash=route(b);
   });
+  if(mode==='lineBin')$('#lineBin').scrollIntoView({block:'start'});
+  article.querySelectorAll('[data-restore-line]').forEach(btn=>btn.onclick=()=>confirmLine(+btn.dataset.restoreLine,false));
   article.querySelectorAll('[data-restore-key]').forEach(btn=>btn.onclick=()=>confirmRemoval(btn.dataset.restoreKey,false));
 }
 function picker(create,preselect){
@@ -92,6 +97,22 @@ function picker(create,preselect){
     commitBoard(key,base,value,b);
   };
 }
+function confirmLine(i,removed){
+  const [a,b,type,title,note]=relations[i],boardIndex=volume;
+  const action=removed?'删除关联':'恢复关联';
+  const key=itemKey(boardIndex,'unlink',i),base=revOf(key);
+  const lineRev=state.lineRevs.get(itemKey(boardIndex,'line',i))||0;
+  const effect=removed?'只删除本板的这条关联。两张档案及其他连线都会保留，可在本板的关联回收站恢复。':
+    visible(a)&&visible(b)?'恢复这条关联和原有批注。':'可以先恢复关联。两端档案都回到本板后，连线才会显示。';
+  boardPanel(`<h3>${action} · ${html(state.names[boardIndex])}</h3>
+    <h2>${title}</h2><p>${sample(type)} ${types[type][0]} · ${records[a].title} × ${records[b].title}</p>
+    <p class="${removed?'warning':'muted'}">${effect}</p>
+    <button class="subtle" id="cancelChange">取消，返回上一步</button>
+    <h3>已保存的批注</h3><p>${note}</p>`,
+    `<button id="sendEdit" class="${removed?'redButton':''}">确认${action}</button>`,'','line');
+  $('#cancelChange').onclick=()=>removed?openCurator('line',i):manage('lineBin');
+  $('#sendEdit').onclick=()=>commitBoard(key,base,{removed,lineRev},boardIndex);
+}
 function confirmRemoval(key,removed){
   const [side,kind,n]=key.split(':'),b=boardNo(side),i=Number(n);
   const ref=state.slots[b][i],r=getRecord(ref),global=kind==='trash';
@@ -106,7 +127,7 @@ function confirmRemoval(key,removed){
   boardPanel(`<h3>${action}</h3><h2>${r.title}</h2>
     <p class="${removed?'warning':''}">${explain}</p>
     <h3>涉及图板 · ${affected.length}</h3><p>${affected.join('、')||'此卡片已从各板移出。'}</p>
-    <p class="muted">恢复后，两个端点都在板上的关联会重新显示。${isHosted?'此操作对所有人有效，GitHub 历史记录仍然保留。':''}</p>
+    <p class="muted">恢复后，两端都在板上且未单独删除的关联会重新显示。${isHosted?'此操作对所有人有效，GitHub 历史记录仍然保留。':''}</p>
     <button id="cancelChange" class="subtle">取消，返回上一步</button>`,
     `<button id="sendEdit" class="${removed?'redButton':''}">确认${action}</button>`);
   $('#cancelChange').onclick=()=>removed?openCurator('card',state.slots[volume].indexOf(ref)):manage();
@@ -117,7 +138,16 @@ async function commitBoard(key,base,value,b){
   busy=true;article.inert=true;$('#close').disabled=true;
   message('正在保存…');
   try{
-    const {ok,data}=await submitChange(key,base,value);
+    let result;
+    try{result=await submitChange(key,base,value)}
+    catch(err){
+      if(!(err instanceof NoReceipt))throw err;
+      message('正在核对线上版本…');
+      const [top]=await readJSON(historyURL(key));
+      if(!top||top.rev<=base||!sameEdit(top.value,value))throw Error('未查到本次更新，请刷新核对。');
+      result={ok:true,data:top};
+    }
+    const {ok,data}=result;
     if(!ok)throw Error(data.error||'保存失败，请重试');
     closePanel();
     if(b!==volume)location.hash=route(b);

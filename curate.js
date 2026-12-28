@@ -203,7 +203,7 @@ function message(str,error=false){
   out.textContent=str;out.classList.toggle('warn',error);
 }
 function saveDraft(){message(remember()?'草稿已保存在此浏览器':'草稿只在本次打开期间保留')}
-const eligible=(k,i)=>k==='card'?visible(i):lineVisible(relations[i]);
+const eligible=(k,i)=>k==='card'?visible(i):lineVisible(i);
 const entryLabel=(r,i,k)=>`${num(i)}　${k==='card'?r.title:r[3]}`;
 function selectOptions(k,idx){
   return rowsOf(k).map((r,i)=>!eligible(k,i)?'':`<option value="${i}" ${idx===i?'selected':''}>${entryLabel(r,i,k)}</option>`).join('');
@@ -257,6 +257,8 @@ function paintEditor(mode='visual',notice=''){
     ${layout?'':`<div class="selectEntry"><select aria-label="选择编辑条目" id="entry">${selectOptions(kind,i)}${isNew?'<option selected value="'+i+'">新增条目</option>':''}</select><button data-do="new">＋ 新增</button></div>
     ${kind==='card'&&!isNew?`<div class="cardTools"><button data-do="reuse">放入新图板</button><button data-do="remove">移出本板</button><button class="danger" data-do="delete">删除档案</button></div>
     ${state.slots.filter(refs=>refs.includes(key)).length>1?'<p class="sharing">此档案由多张图板共用，修改内容会同步到各板。</p>':''}`:''}
+    ${kind==='line'?`<div class="cardTools"><button data-do="lineBin">关联回收站（${relations.filter((_,j)=>lineRemoved(j)).length}）</button>
+      ${isNew?'':'<button class="danger" data-do="deleteLine">删除关联</button>'}</div>`:''}
     <div class="editNav modes">${[['visual','可视编辑'],['md','Markdown'],['preview','预览']].map(([id,name])=>`<button data-do="${id}" aria-pressed="${mode===id}">${name}</button>`).join('')}</div>`}
     <div id="editBody">${layout||mode==='preview'?preview(kind,v):mode==='md'?
       `<textarea id="markdown" aria-label="Markdown" spellcheck="false">${html(s.md??toMarkdown(kind,v))}</textarea>
@@ -418,6 +420,8 @@ async function editorClick(e){
   const a=btn.dataset.do,s=editState,{kind,key,i}=s;
   try{
     if(a==='boards')return manage();
+    if(a==='lineBin')return manage('lineBin');
+    if(a==='deleteLine'&&kind==='line'&&i<relations.length)return confirmLine(i,true);
     if(a==='reuse')return manage('create',key);
     if(a==='remove'||a==='delete')return confirmRemoval(a==='delete'?key.replace(':card:',':trash:'):itemKey(volume,'hide',i),true);
     if(['card','line','layout'].includes(a))return openCurator(a);

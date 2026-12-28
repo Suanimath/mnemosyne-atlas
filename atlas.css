@@ -326,3 +326,8 @@ article p,article blockquote,article h2{white-space:pre-line;overflow-wrap:anywh
 }
 @media(max-height:650px) and (orientation:landscape) and (max-width:710px){.brand{display:none}}
 @media(max-height:650px) and (orientation:landscape) and (max-width:490px){#legend .sample{display:none}#curate span{display:none}}
+
+.removedTitle{font-weight:400;min-width:0;line-height:1.6}
+.removedTitle small{display:block;color:#bba98d;font-size:14px}
+[data-restore-line] .sample{flex-shrink:0}
+#lineBin{scroll-margin-top:12px}
