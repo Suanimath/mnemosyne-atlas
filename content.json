@@ -341,5 +341,14 @@
     },
     "time": 1798462498320,
     "rev": 20
+  },
+  {
+    "key": "0:unlink:4",
+    "value": {
+      "removed": true,
+      "lineRev": 0
+    },
+    "time": 1798463002138,
+    "rev": 21
   }
 ]
