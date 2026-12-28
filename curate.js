@@ -81,14 +81,40 @@ async function submitChange(key,base,value){
     localStorage.setItem(offlineKey,JSON.stringify([...rows.filter(r=>r.key!==key),data]));
     return {data,ok:true,status:201};
   }
-  const res=await fetch(API+'/atlas',{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,base,value}),signal:AbortSignal.timeout(20000)});
-  return {data:await res.json(),ok:res.ok,status:res.status};
+  const res=await requestJSON(API+'/atlas',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,base,value})},20000);
+  if(res.ok){
+    if(res.data?.key!==key||!Number.isSafeInteger(res.data.rev)||res.data.rev<=base||!sameEdit(res.data.value,value))throw new NoReceipt();
+    validateEdit(key,res.data.value);
+  }
+  return res;
+}
+// Keep the timeout active while reading the body. Older browsers may lack AbortSignal.timeout.
+class NoReceipt extends Error{
+  constructor(){super('没有收到完整的发布回执')}
+}
+async function requestJSON(url,options={},ms=12000){
+  const controller=new AbortController();
+  const stop=setTimeout(()=>controller.abort(),ms);
+  try{
+    const res=await fetch(url,{...options,cache:'no-store',credentials:'omit',signal:controller.signal});
+    if(res.status>=500)throw new NoReceipt();
+    const data=await res.json();
+    if(data==null)throw new NoReceipt();
+    return {data,ok:res.ok,status:res.status};
+  }catch{throw new NoReceipt()}
+  finally{clearTimeout(stop)}
 }
 async function readJSON(url){
-  const res=await fetch(url,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(12000)});
-  if(!res.ok)throw new Error('读取失败');
-  return res.json();
+  try{
+    const {data,ok}=await requestJSON(url);
+    if(ok&&Array.isArray(data))return data;
+  }catch{}
+  throw Error('无法读取线上版本，请检查网络后重试。');
 }
+function sameEdit(a,b){
+  return a&&b&&Object.keys(a).length===Object.keys(b).length&&Object.keys(b).every(k=>JSON.stringify(a[k])===JSON.stringify(b[k]));
+}
+const historyURL=key=>API+'/history?key='+encodeURIComponent(key);
 async function readMirror(){
   try{return await readJSON(gitSource)}
   catch{return readJSON('./content.json')}
@@ -308,7 +334,9 @@ function checkDraft(){
 async function historyView(s){
   const box=$('#versions');
   box.innerHTML='<p>读取历史版本…</p>';
-  const rows=isHosted?await readJSON(API+'/history?key='+encodeURIComponent(s.key)):localRows().filter(row=>row.key===s.key);
+  let rows;
+  try{rows=isHosted?await readJSON(historyURL(s.key)):localRows().filter(row=>row.key===s.key)}
+  catch(err){box.textContent='读取版本失败。当前草稿没有改动。';throw err}
   if(s!==editState)return;
   if(s.kind==='layout'||original(s.key).title)rows.push({rev:0,value:original(s.key)});
   s.history=rows;
@@ -319,33 +347,70 @@ async function historyView(s){
   }).join('')+(rows.length?'':'<p>暂时没有公开修改。</p>');
   box.scrollIntoView({block:'center'});
 }
-async function publishEdit(s){
+function recoveryActions(s,unknown){
+  const durable=s.kind!=='layout'&&remember();
+  const tip=s.kind==='layout'?'此布局仍在当前页。':durable?'草稿已保存在本浏览器。':'草稿只在本页，请先导出。';
+  const info=unknown?'暂时连不上发布服务。请检查网络，再核实结果。':'线上还没有这次修改。可以重试，仍会检查版本。';
+  $('#versions').innerHTML=`<p class="warning">${info}${tip}</p>
+    ${s.kind==='layout'?'':'<div class="row"><button data-do="export">导出草稿 .md</button><button data-do="visual">继续编辑</button></div>'}`;
+  const btn=$('#sendEdit');
+  btn.dataset.do=unknown?'verify':'send';
+  btn.textContent=unknown?'核实发布结果':'重新发布';
+  message(unknown?'尚未确认发布，请先核实。':'未查到新版本。',true);
+  article.scrollTop=article.scrollHeight;
+}
+// A failed response can mean the write succeeded. Read before offering a retry.
+// Never send a second POST automatically or silently rebase the draft.
+async function reconcile(s){
+  message('正在核对线上版本…');
+  let top;
+  try{
+    const {data,ok}=await requestJSON(historyURL(s.key),{},8000);
+    if(!ok||!Array.isArray(data))throw new NoReceipt();
+    top=data[0];
+    if(top){
+      validateEdit(s.key,top.value);
+      if(top.key!==s.key||!Number.isSafeInteger(top.rev))throw new NoReceipt();
+    }
+    online=true;
+  }catch{recoveryActions(s,true);return}
+  if(top&&sameEdit(top.value,s.v))return top;
+  if((top?.rev||0)<=s.base){recoveryActions(s,false);return}
+  s.conflict=top;
+  $('#versions').innerHTML=`<h3>当前公开版本 · ${top.rev}</h3>${preview(s.kind,top.value)}
+    <button class="subtle" data-do="merge">保留草稿并以此版本为基准</button><button class="subtle" data-do="latest">改用公开版本</button>`;
+  $('#sendEdit').dataset.do='visual';$('#sendEdit').textContent='返回草稿';
+  $('#versions').scrollIntoView({block:'center'});
+  message('线上有不同的新版本，请对照后再发布。',true);
+}
+async function publishEdit(s,verifyOnly=false){
   const {key,base}=s;
   validateEdit(key,s.v);
   busy=true;
   article.inert=true;$('#close').disabled=true;
-  message('正在提交公开修改…');
+  let data;
   try{
-    const {data,...res}=await submitChange(key,base,s.v);
-    if(res.status===409){
-      const newer=await readJSON(API+'/history?key='+encodeURIComponent(key));
-      const top=newer[0];validateEdit(key,top.value);
-      s.conflict=top;
-      $('#versions').innerHTML=`<h3>当前公开版本 · ${top.rev}</h3>${preview(s.kind,top.value)}
-        <button class="subtle" data-do="merge">保留草稿并以此版本为基准</button><button class="subtle" data-do="latest">改用公开版本</button>`;
-      $('#versions').scrollIntoView({block:'center'});
+    if(!verifyOnly){
+      message(isHosted?'正在提交公开修改…':'正在保存…');
+      let res;
+      try{res=await submitChange(key,base,s.v)}
+      catch(err){if(!(err instanceof NoReceipt))throw err}
+      if(res?.ok)data=res.data;
+      else if(res&&res.status!==409)throw Error(res.data.error||'发布失败，请稍后重试');
     }
-    if(!res.ok)throw Error(data.error||'发布失败，请稍后重试');
+    if(!data)data=await reconcile(s);
+    if(!data)return;
     clearDraft(key);
     closePanel();
     applyRows([data],true);
     busy=false;
-    const notice=isHosted?'第 '+data.rev+' 版已公开，等待 GitHub 自动同步。':'已保存在此浏览器。';
+    const notice=isHosted?'第 '+data.rev+' 版已公开。'+(data.rev<=githubRev?'已同步至 GitHub。':'等待 GitHub 自动同步。'):'已保存在此浏览器。';
     openCurator(s.kind,s.i,notice);
     if(s.kind!=='layout')paintEditor('preview',notice);
     refresh();
   }catch(e){
-    message(e instanceof TypeError||e.name==='TimeoutError'?'未确认发布结果。请先检查版本记录，草稿已保留。':e.message,true);
+    if(data)message('已保存第 '+data.rev+' 版，请刷新查看。');
+    else message(e.message,true);
   }finally{busy=false;article.inert=false;$('#close').disabled=false}
 }
 async function editorClick(e){
@@ -366,7 +431,7 @@ async function editorClick(e){
       clearDraft(key);return openCurator(kind,i,'已恢复公开内容');
     }
     if(a==='export'){
-      const url=URL.createObjectURL(new Blob([$('#markdown').value],{type:'text/markdown;charset=utf-8'}));
+      const url=URL.createObjectURL(new Blob([$('#markdown')?.value??s.md??toMarkdown(kind,s.v)],{type:'text/markdown;charset=utf-8'}));
       const link=document.createElement('a');link.href=url;link.download='atlas-'+kind+'-'+(i+1)+'.md';link.click();
       setTimeout(()=>URL.revokeObjectURL(url),3000);return;
     }
@@ -388,7 +453,7 @@ async function editorClick(e){
       article.scrollTop=article.scrollHeight;
       return;
     }
-    if(a==='send')return await publishEdit(s);
+    if(a==='send'||a==='verify')return await publishEdit(s,a==='verify');
     if(['visual','md','preview'].includes(a)){
       if(a!=='md')getDraft();
       if(a==='preview')validateEdit(key,s.v);
