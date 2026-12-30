@@ -4,9 +4,9 @@
 
 ## 阅读语言
 
-[中文](https://suanimath.github.io/mnemosyne-atlas/?lang=zh) · [English](https://suanimath.github.io/mnemosyne-atlas/?lang=en) · [Deutsch](https://suanimath.github.io/mnemosyne-atlas/?lang=de)
+[中文](https://suanimath.github.io/mnemosyne-atlas/?lang=zh) · [Deutsch](https://suanimath.github.io/mnemosyne-atlas/?lang=de)
 
-从页首或阅读抽屉切换。网址中的 lang 优先于浏览器保存的选择。英德文为策展译读，长文有所节译，引用按中文底本转译。正文下可展开原文。两种译文按源文本逐段匹配，尚无翻译的内容保留原文。更新译文时，在 words.js 的 readingWords 数组中为新文本增加「原文、英语、德语」条目，保留旧版条目。编辑和发布使用同一份原始档案。
+从页首或阅读抽屉切换。网址中的 lang 优先于浏览器保存的选择。德文为策展译读，长文有所节译，引用按中文底本转译。正文下可展开原文。德语译文按源文本逐段匹配，尚无翻译的内容保留原文。更新译文时，在 words.js 的 readingWords 数组中为新文本增加「原文、德语」条目，保留旧版条目。编辑和发布使用同一份原始档案。
 
 ## 图板与档案
 

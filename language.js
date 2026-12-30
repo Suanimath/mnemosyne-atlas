@@ -1,14 +1,21 @@
 'use strict';
-const languageNames=['zh','en','de'];
+const languageNames=['zh','de'];
 const languageStorage='ideenkonstellation:language';
 const languageIndex=code=>languageNames.indexOf((code||'').toLowerCase().split('-')[0]);
 function initialLanguage(){
-  const param=languageIndex(new URL(location.href).searchParams.get('lang'));
+  const url=new URL(location.href);
+  const code=url.searchParams.get('lang');
+  if(/^en(?:-|$)/i.test(code||'')){
+    url.searchParams.set('lang','zh');
+    try{history.replaceState(history.state,'',url)}catch{}
+    return 0;
+  }
+  const param=languageIndex(code);
   if(param>=0)return param;
   try{return Math.max(0,languageIndex(localStorage.getItem(languageStorage)))}catch{return 0}
 }
 let lang=initialLanguage();
-const say=(zh,en,de)=>[zh,en,de][lang];
+const say=(zh,de)=>lang?de:zh;
 const uiWords=new Map(interfaceWords.map(row=>[row[0],row]));
 const readings=new Map();
 for(const row of readingWords){
@@ -46,11 +53,11 @@ function uiText(s){
   }
   return str.replace(/^关联回收站（(\d+)）$/,tr('关联回收站')+' ($1)')
     .replace(/^(?:第 |版本 )(\d+)(?: 版)?$/, 'Version $1')
-    .replace(/^第 (\d+) 版已公开。$/,say('','Version $1 published.','Version $1 veröffentlicht.'))
-    .replace(/^已保存第 (\d+) 版，请刷新查看。$/,say('','Version $1 saved. Reload to view.','Version $1 gespeichert. Bitte neu laden.'))
-    .replace(/^已选 (\d+) \/ (\d+) 张$/,say('','$1 of $2 selected','$1 von $2 gewählt'))
-    .replace(/^(\d+) 张$/,say('','$1 cards','$1 Karten'))
-    .replace(/^无法识别属性「(.+)」。$/,say('','Unknown field “$1”.','Unbekanntes Feld „$1“.'));
+    .replace(/^第 (\d+) 版已公开。$/,'Version $1 veröffentlicht.')
+    .replace(/^已保存第 (\d+) 版，请刷新查看。$/,'Version $1 gespeichert. Bitte neu laden.')
+    .replace(/^已选 (\d+) \/ (\d+) 张$/,'$1 von $2 gewählt')
+    .replace(/^(\d+) 张$/,'$1 Karten')
+    .replace(/^无法识别属性「(.+)」。$/,'Unbekanntes Feld „$1“.');
 }
 // Only interface text and labels. Input values and Markdown are the shared original.
 function localizeUI(root){
@@ -75,14 +82,14 @@ for(const root of document.querySelectorAll('header, main, footer, aside')){
   }
 }
 function renderLanguage(){
-  document.documentElement.lang=say('zh-CN','en','de');
+  document.documentElement.lang=say('zh-CN','de');
   for(const [el,attr,original] of shellLabels){
     if(attr)el.setAttribute(attr,uiText(original));
     else el.nodeValue=uiText(original);
   }
   for(const el of document.querySelectorAll('.language')){
     el.value=languageNames[lang];
-    el.setAttribute('aria-label',say('切换语言','Language','Sprache'));
+    el.setAttribute('aria-label',say('切换语言','Sprache'));
   }
 }
 renderLanguage();

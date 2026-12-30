@@ -45,7 +45,7 @@ function cardBody(r,i){
 const tag = i => `<button data-atom="${i}" class="tag">${i<0?tr('全部'):readText(atoms[i])}</button>`;
 function renderLegend(){
 $('#legend').innerHTML = Object.entries(types).map(([key,[name,alias]])=>
-  `<button data-type="${key}" aria-pressed="true" title="${say('切换','Toggle ','Umschalten · ')}${tr(name)} / ${tr(alias)}">${sample(key)}${tr(name)}</button>`).join('');
+  `<button data-type="${key}" aria-pressed="true" title="${say('切换','Umschalten · ')}${tr(name)} / ${tr(alias)}">${sample(key)}${tr(name)}</button>`).join('');
 }
 renderLegend();
 const savedViews = new Map();
@@ -60,7 +60,7 @@ function mount(next, filter) {
   relations=edges[volume].map(displayLine);
   document.title='Ideenkonstellation · '+tr(state.names[volume]);
   const menu=$('#boardSelect');
-  menu.replaceChildren(...state.names.map((title,b)=>new Option(b===0?say(title,"Main board","Haupttafel"):title,b,false,b===volume)));
+  menu.replaceChildren(...state.names.map((title,b)=>new Option(b===0?say(title,"Haupttafel"):title,b,false,b===volume)));
   menu.title=tr(state.names[volume]);
   $('#boardNum').textContent=num(volume);
   $('#emptyBoard').hidden=records.some((_,i)=>visible(i));
@@ -109,7 +109,7 @@ function highlight(){
   });
   document.querySelectorAll('#legend button').forEach(el=>el.setAttribute('aria-pressed',!off.has(el.dataset.type)));
   const count=cards.filter((_,i)=>matches(i)).length;
-  $('#status').textContent=(active<0?tr('全部'):readText(atoms[active]))+say('，共'+count+'张档案',' · '+count+' cards',' · '+count+' Karten');
+  $('#status').textContent=(active<0?tr('全部'):readText(atoms[active]))+say('，共'+count+'张档案',' · '+count+' Karten');
 }
 
 // World coordinates use card centers. All lines intersect the actual rectangular edges.
@@ -353,7 +353,7 @@ function openPanel(el){
     const i=+el.dataset.line,[a,b,t,title,note,url]=relations[i];
     const common=records[a].ids.filter(n=>records[b].ids.includes(n));
     article.innerHTML=`<div class="meta">REL. ${num(i)}<i></i>${tr(types[t][0])} / ${tr(types[t][1])}${sample(t)}</div>
-    <h2>${title}</h2><em>${lang?tr(types[t][1]):types[t][2]}</em>
+    <h2>${title}</h2>
     ${endpoint(a)}${endpoint(b)}<h3>策展短评</h3><p>${note}</p>
     ${url?link(url,tr('马克思《资本论》第一卷第二版跋')):''}
     ${common.length?`<h3>共振原子</h3><div class="tags">${common.map(tag).join('')}</div>`:''}`;

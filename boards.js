@@ -39,7 +39,7 @@ function manage(mode='boards',preselect=null,notice=''){
   const deleted=[...state.trash].map(ref=>entry(ref.replace(':card:',':trash:'),ref)).join('');
   boardPanel(`<div class="row"><button data-do="create">＋ 新增图板</button><button data-do="add">＋ 选用已有卡片</button></div>
     <h3>图板目录</h3>
-    ${state.names.map((name,b)=>`<button class="endpoint boardRow" data-to="${b}" aria-current="${volume===b}"><small>${num(b)}</small>${html(name)}<span>${liveCount(b)}${say(' 张',' cards',' Karten')} ${volume===b?'· '+tr('当前'):'↗'}</span></button>`).join('')}
+    ${state.names.map((name,b)=>`<button class="endpoint boardRow" data-to="${b}" aria-current="${volume===b}"><small>${num(b)}</small>${html(name)}<span>${liveCount(b)}${say(' 张',' Karten')} ${volume===b?'· '+tr('当前'):'↗'}</span></button>`).join('')}
     <h3>从本板移出</h3>${withdrawn||'<p class="muted">本板暂无移出的卡片。</p>'}
     <h3 id="lineBin">关联回收站 · 本板</h3>${removedLinks||'<p class="muted">本板暂无已删除关联。</p>'}
     <h3>档案回收站 · 所有图板</h3>${deleted||'<p class="muted">暂无已删除档案。</p>'}`,'',notice);

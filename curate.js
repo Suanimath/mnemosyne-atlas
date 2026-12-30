@@ -5,8 +5,10 @@ const gitLog='https://github.com/Suanimath/mnemosyne-atlas/commits/main/content.
 const isHosted=location.origin==='https://suanimath.github.io';
 const html=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const baseAtoms=atoms.slice(),baseCards=structuredClone(catalog),baseLinks=structuredClone(edges);
-const typesCN=Object.fromEntries(Object.entries(types).flatMap(([k,v])=>uiWords.get(v[0]).map(name=>[name,k])));
-const fieldMatches=(key,label)=>uiWords.get(key)?.includes(label)||key===label;
+const typesCN=Object.fromEntries(Object.entries(types).flatMap(([k,v])=>[...uiWords.get(v[0]),v[2]].map(name=>[name,k])));
+// Accept metadata in Markdown drafts exported before the English UI was retired.
+const legacyFields={'作者':'Author','外文名':'Other name','分类':'Category','单元原子':'Unit-ideas','出处':'Source','图式':'Diagram','类型':'Type','起点':'From','终点':'To'};
+const fieldMatches=(key,label)=>uiWords.get(key)?.includes(label)||key===label||legacyFields[key]===label;
 const revisions=new Map(),draftCache=new Map();
 const keyOf=(kind,i)=>kind==='card'&&state.slots[volume][i]||itemKey(volume,kind,i);
 const rowsOf=kind=>kind==='card'?records:relations;
@@ -230,7 +232,7 @@ function visualForm(kind,v,i){
 }
 function preview(kind,v){
   if(kind==='layout')return `<h2>${html(tr(state.names[volume]))}</h2>
-    <p>${lang?say('', 'Save '+v.points.filter((_,j)=>visible(j)).length+' positions for '+(portrait?'portrait':'landscape')+' screens. The other orientation stays unchanged.',v.points.filter((_,j)=>visible(j)).length+' Positionen für das '+(portrait?'Hochformat':'Querformat')+' speichern. Das andere Format bleibt unverändert.'):`发布当前${portrait?'竖屏':'横屏'}的 ${v.points.filter((_,j)=>visible(j)).length} 张卡片位置。只记录相对位置，不影响另一种屏幕方向。`}</p>
+    <p>${lang?v.points.filter((_,j)=>visible(j)).length+' Positionen für das '+(portrait?'Hochformat':'Querformat')+' speichern. Das andere Format bleibt unverändert.':`发布当前${portrait?'竖屏':'横屏'}的 ${v.points.filter((_,j)=>visible(j)).length} 张卡片位置。只记录相对位置，不影响另一种屏幕方向。`}</p>
     <button class="subtle" data-do="back">回到展板拖动卡片</button>`;
   if(kind==='line')return `<h2>${html(v.title)}</h2><p>${sample(v.type)}${tr(types[v.type][0])}</p>
     <p>${records[v.a].title} × ${records[v.b].title}</p><h3>${tr('策展短评')}</h3><p>${html(v.note)}</p>`;
@@ -347,7 +349,7 @@ async function historyView(s){
   s.history=rows;
   box.innerHTML='<h3>选取版本作为草稿</h3>'+rows.map((row,j)=>{
     validateEdit(s.key,row.value);
-    const when=row.rev?'第 '+row.rev+' 版 · '+new Date(row.time).toLocaleString(say('zh-CN','en-GB','de-DE')):'初版';
+    const when=row.rev?'第 '+row.rev+' 版 · '+new Date(row.time).toLocaleString(say('zh-CN','de-DE')):'初版';
     return `<button class="endpoint" data-do="restore" data-version="${j}">${when}<span>载入</span></button>`;
   }).join('')+(rows.length?'':'<p>暂时没有公开修改。</p>');
   localizeUI(box);box.scrollIntoView({block:'center'});
