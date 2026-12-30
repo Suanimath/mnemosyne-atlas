@@ -5,7 +5,8 @@ const gitLog='https://github.com/Suanimath/mnemosyne-atlas/commits/main/content.
 const isHosted=location.origin==='https://suanimath.github.io';
 const html=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const baseAtoms=atoms.slice(),baseCards=structuredClone(catalog),baseLinks=structuredClone(edges);
-const typesCN=Object.fromEntries(Object.entries(types).map(([k,v])=>[v[0],k]));
+const typesCN=Object.fromEntries(Object.entries(types).flatMap(([k,v])=>uiWords.get(v[0]).map(name=>[name,k])));
+const fieldMatches=(key,label)=>uiWords.get(key)?.includes(label)||key===label;
 const revisions=new Map(),draftCache=new Map();
 const keyOf=(kind,i)=>kind==='card'&&state.slots[volume][i]||itemKey(volume,kind,i);
 const rowsOf=kind=>kind==='card'?records:relations;
@@ -144,12 +145,12 @@ if(isHosted)setInterval(async()=>{
 function listTags(s){return [...new Set(s.split(/[,，、]/).map(x=>x.trim()).filter(Boolean))]}
 const fields={title:'标题',author:'作者',latin:'外文名',field:'分类',tags:'单元原子',excerpt:'题记',source:'出处',figure:'图式',note:'正文'};
 const cardProps=['author','latin','field','tags','source','figure'];
-const valueText=(v,f)=>f==='tags'?v.tags.join('、'):v[f];
+const valueText=(v,f)=>f==='tags'?v.tags.join(lang?', ':'、'):v[f];
 function toMarkdown(kind,v){
   if(kind==='line'){
-    return `# ${v.title}\n类型：${types[v.type][0]}\n起点：[[${v.a+1}]]\n终点：[[${v.b+1}]]\n\n${v.note}`;
+    return `# ${v.title}\n${tr('类型')}${lang?': ':'：'}${tr(types[v.type][0])}\n${tr('起点')}${lang?': ':'：'}[[${v.a+1}]]\n${tr('终点')}${lang?': ':'：'}[[${v.b+1}]]\n\n${v.note}`;
   }
-  const head=cardProps.map(f=>fields[f]+'：'+valueText(v,f)).join('\n');
+  const head=cardProps.map(f=>tr(fields[f])+(lang?': ':'：')+valueText(v,f)).join('\n');
   const quote=v.excerpt?v.excerpt.split('\n').map(s=>'> '+s).join('\n')+'\n\n':'';
   return '# '+v.title+'\n'+head+'\n\n'+quote+v.note;
 }
@@ -163,15 +164,15 @@ function fromMarkdown(kind,s,prev){
     if(!m)throw new Error('属性行请用「名称：值」，正文前空一行。');
     const [,label,t]=m;
     if(kind==='card'){
-      const name=cardProps.find(f=>fields[f]===label);
+      const name=cardProps.find(f=>fieldMatches(fields[f],label));
       if(!name)throw new Error('无法识别属性「'+label+'」。');
       v[name]=name==='tags'?listTags(t):t;
-    }else if(label==='类型'&&Object.hasOwn(typesCN,t))v.type=typesCN[t];
-    else if(['起点','终点'].includes(label)){
+    }else if(fieldMatches('类型',label)&&Object.hasOwn(typesCN,t))v.type=typesCN[t];
+    else if(['起点','终点'].some(k=>fieldMatches(k,label))){
       const id=t.match(/^\[\[(.+)\]\]$/)?.[1];
-      const n=/^\d+$/.test(id)?Number(id)-1:records.findIndex((_,j)=>getData(keyOf('card',j)).title===id);
+      const n=/^\d+$/.test(id)?Number(id)-1:records.findIndex((_,j)=>getData(keyOf('card',j)).title===id||records[j].title===html(id));
       if(n<0||n>=records.length)throw new Error('请用 [[本板序号]] 或 [[作品名]] 指定端点。');
-      v[label==='起点'?'a':'b']=n;
+      v[fieldMatches('起点',label)?'a':'b']=n;
     }else throw new Error('请检查类型（同构、转译、倒置）及关联端点。');
   }
   if(parts[0]==='')parts.shift();
@@ -200,7 +201,7 @@ function clearDraft(key){
 function message(str,error=false){
   const out=$('#editMessage');
   if(!out)return;
-  out.textContent=str;out.classList.toggle('warn',error);
+  out.textContent=uiText(str);out.classList.toggle('warn',error);
 }
 function saveDraft(){message(remember()?'草稿已保存在此浏览器':'草稿只在本次打开期间保留')}
 const eligible=(k,i)=>k==='card'?visible(i):lineVisible(i);
@@ -228,11 +229,11 @@ function visualForm(kind,v,i){
     <button data-do="unphoto">恢复原图</button></div>`;
 }
 function preview(kind,v){
-  if(kind==='layout')return `<h2>${html(state.names[volume])}</h2>
-    <p>发布当前${portrait?'竖屏':'横屏'}的 ${v.points.filter((_,j)=>visible(j)).length} 张卡片位置。只记录相对位置，不影响另一种屏幕方向。</p>
+  if(kind==='layout')return `<h2>${html(tr(state.names[volume]))}</h2>
+    <p>${lang?say('', 'Save '+v.points.filter((_,j)=>visible(j)).length+' positions for '+(portrait?'portrait':'landscape')+' screens. The other orientation stays unchanged.',v.points.filter((_,j)=>visible(j)).length+' Positionen für das '+(portrait?'Hochformat':'Querformat')+' speichern. Das andere Format bleibt unverändert.'):`发布当前${portrait?'竖屏':'横屏'}的 ${v.points.filter((_,j)=>visible(j)).length} 张卡片位置。只记录相对位置，不影响另一种屏幕方向。`}</p>
     <button class="subtle" data-do="back">回到展板拖动卡片</button>`;
-  if(kind==='line')return `<h2>${html(v.title)}</h2><p>${sample(v.type)}${types[v.type][0]}</p>
-    <p>${records[v.a].title} × ${records[v.b].title}</p><h3>策展短评</h3><p>${html(v.note)}</p>`;
+  if(kind==='line')return `<h2>${html(v.title)}</h2><p>${sample(v.type)}${tr(types[v.type][0])}</p>
+    <p>${records[v.a].title} × ${records[v.b].title}</p><h3>${tr('策展短评')}</h3><p>${html(v.note)}</p>`;
   return `${v.image?`<img class="wide" src="${html(v.image)}" alt="插图">`:art(editState.i)}
     <h2>${html(v.title)}</h2><em>${html(v.author)} · ${html(v.latin)}</em><p>${html(v.field)}</p>
     ${v.excerpt?`<blockquote>${html(v.excerpt)}</blockquote>`:''}<p>${html(v.note)}</p>
@@ -260,13 +261,15 @@ function paintEditor(mode='visual',notice=''){
     ${kind==='line'?`<div class="cardTools"><button data-do="lineBin">关联回收站（${relations.filter((_,j)=>lineRemoved(j)).length}）</button>
       ${isNew?'':'<button class="danger" data-do="deleteLine">删除关联</button>'}</div>`:''}
     <div class="editNav modes">${[['visual','可视编辑'],['md','Markdown'],['preview','预览']].map(([id,name])=>`<button data-do="${id}" aria-pressed="${mode===id}">${name}</button>`).join('')}</div>`}
-    <div id="editBody">${layout||mode==='preview'?preview(kind,v):mode==='md'?
+    ${lang&&!layout?'<p class="sharing">'+tr('OrigEdit')+'</p>':''}
+    <div id="editBody" ${mode==='preview'&&!layout?'data-original':''}>${layout||mode==='preview'?preview(kind,v):mode==='md'?
       `<textarea id="markdown" aria-label="Markdown" spellcheck="false">${html(s.md??toMarkdown(kind,v))}</textarea>
       <div class="row"><label class="pick">导入 .md<input name="markdownFile" type="file" hidden accept=".md,.txt"></label><button data-do="export">导出 .md</button></div>
       <p class="hint">${kind==='card'?'用 # 标明标题，属性下方空一行。用 > 引用题记，再空一行写正文。插图单独保留。':'端点可填 [[作品名]] 或 [[本板序号]]。类型可填同构、转译或倒置。'}</p>`:visualForm(kind,v,i)}</div>
     <div id="versions"></div>
     <div class="row"><button data-do="history">版本记录</button><button data-do="discard">放弃草稿</button><a href="${gitLog}" target="_blank" rel="noopener">GitHub 历史</a></div>
     <div class="editFoot"><div id="editMessage" role="status"></div><button id="sendEdit" data-do="review" >${isHosted?'发布修改':'保存到本机'}</button></div>`;
+  localizeUI($('#panel-title'));localizeUI(article);
   message(notice||syncLabel(key));
   article.scrollTop=0;
 }
@@ -335,19 +338,19 @@ function checkDraft(){
 }
 async function historyView(s){
   const box=$('#versions');
-  box.innerHTML='<p>读取历史版本…</p>';
+  box.textContent=tr('读取历史版本…');
   let rows;
   try{rows=isHosted?await readJSON(historyURL(s.key)):localRows().filter(row=>row.key===s.key)}
-  catch(err){box.textContent='读取版本失败。当前草稿没有改动。';throw err}
+  catch(err){box.textContent=tr('读取版本失败。当前草稿没有改动。');throw err}
   if(s!==editState)return;
   if(s.kind==='layout'||original(s.key).title)rows.push({rev:0,value:original(s.key)});
   s.history=rows;
   box.innerHTML='<h3>选取版本作为草稿</h3>'+rows.map((row,j)=>{
     validateEdit(s.key,row.value);
-    const when=row.rev?'第 '+row.rev+' 版 · '+new Date(row.time).toLocaleString('zh-CN'):'初版';
+    const when=row.rev?'第 '+row.rev+' 版 · '+new Date(row.time).toLocaleString(say('zh-CN','en-GB','de-DE')):'初版';
     return `<button class="endpoint" data-do="restore" data-version="${j}">${when}<span>载入</span></button>`;
   }).join('')+(rows.length?'':'<p>暂时没有公开修改。</p>');
-  box.scrollIntoView({block:'center'});
+  localizeUI(box);box.scrollIntoView({block:'center'});
 }
 function recoveryActions(s,unknown){
   const durable=s.kind!=='layout'&&remember();
@@ -359,7 +362,7 @@ function recoveryActions(s,unknown){
   btn.dataset.do=unknown?'verify':'send';
   btn.textContent=unknown?'核实发布结果':'重新发布';
   message(unknown?'尚未确认发布，请先核实。':'未查到新版本。',true);
-  article.scrollTop=article.scrollHeight;
+  localizeUI($('#versions'));localizeUI($('#sendEdit'));article.scrollTop=article.scrollHeight;
 }
 // A failed response can mean the write succeeded. Read before offering a retry.
 // Never send a second POST automatically or silently rebase the draft.
@@ -382,7 +385,7 @@ async function reconcile(s){
   $('#versions').innerHTML=`<h3>当前公开版本 · ${top.rev}</h3>${preview(s.kind,top.value)}
     <button class="subtle" data-do="merge">保留草稿并以此版本为基准</button><button class="subtle" data-do="latest">改用公开版本</button>`;
   $('#sendEdit').dataset.do='visual';$('#sendEdit').textContent='返回草稿';
-  $('#versions').scrollIntoView({block:'center'});
+  localizeUI($('#versions'));localizeUI($('#sendEdit'));$('#versions').scrollIntoView({block:'center'});
   message('线上有不同的新版本，请对照后再发布。',true);
 }
 async function publishEdit(s,verifyOnly=false){
@@ -431,7 +434,7 @@ async function editorClick(e){
     }
     if(a==='back')return closePanel();
     if(a==='discard'){
-      if(localDraft(key)&&!confirm('放弃当前条目的本地草稿？'))return;
+      if(localDraft(key)&&!confirm(tr('放弃当前条目的本地草稿？')))return;
       clearDraft(key);return openCurator(kind,i,'已恢复公开内容');
     }
     if(a==='export'){
@@ -454,7 +457,7 @@ async function editorClick(e){
       $('#versions').innerHTML='<p class="warning">所有人都能看到这次修改。内容会保存在公开的 GitHub 提交历史里，请勿填写个人隐私。仅上传有权公开的图片。</p>';
       if(!isHosted)$('#versions').textContent='这些变更只保存在本浏览器，不会同步到网站。';
       message(isHosted?'网站立即更新，GitHub 会自动收录。':'本地模式');
-      article.scrollTop=article.scrollHeight;
+      localizeUI($('#versions'));localizeUI($('#sendEdit'));article.scrollTop=article.scrollHeight;
       return;
     }
     if(a==='send'||a==='verify')return await publishEdit(s,a==='verify');
@@ -467,6 +470,6 @@ async function editorClick(e){
 }
 $('#curate').onclick=()=>openCurator();
 const savePositions=document.createElement('button');
-savePositions.id='positions';savePositions.textContent='保存布局';savePositions.onclick=()=>openCurator('layout');
+savePositions.id='positions';savePositions.textContent=tr('保存布局');savePositions.onclick=()=>openCurator('layout');
 $('#controls').prepend(savePositions);
 if(location.hash==='#curate')loaded.finally(()=>{if(location.hash==='#curate'&&drawer.inert)openCurator()});

@@ -331,3 +331,115 @@ article p,article blockquote,article h2{white-space:pre-line;overflow-wrap:anywh
 .removedTitle small{display:block;color:#bba98d;font-size:14px}
 [data-restore-line] .sample{flex-shrink:0}
 #lineBin{scroll-margin-top:12px}
+/* Language and reading editions */
+.language{color:#e6ca95;background:transparent;border:0;border-left:1px solid var(--edge);font:15px Georgia,SC,serif;cursor:pointer;padding:6px 0 6px 10px;min-width:88px}
+.language option{background:#211e19;color:var(--text)}
+.language:focus-visible{outline:1px solid var(--gold)}
+#panelLanguage{margin-left:auto;margin-right:8px}
+.editing #panelLanguage,body:has(.editing) #language{display:none}
+.panel-head small{display:none}
+#boardNav{gap:10px}
+#boardSelect{width:clamp(120px,12vw,212px)}
+.originalNote{padding:9px 0;border-block:1px solid var(--edge)}
+.originalNote summary{cursor:pointer;color:#ddbf8a;font-size:14px}
+.originalNote p{font:15px/1.95 SC,serif}
+html:not(:lang(zh)){--serif:Georgia,"Times New Roman",SC,serif;--mono:SM,monospace}
+html:not(:lang(zh)) .brand span{letter-spacing:.11em;font-size:12px}
+html:not(:lang(zh)) #legend button{letter-spacing:0;gap:5px;font-size:15px}
+html:not(:lang(zh)) #guide,html:not(:lang(zh)) #curate{letter-spacing:0;font-size:15px}
+html:not(:lang(zh)) .card strong{font:21px/1.06 var(--serif);letter-spacing:0;margin:6px 7px 3px;white-space:normal;overflow-wrap:anywhere}
+html:not(:lang(zh)) .card strong.medium{font-size:19px}
+html:not(:lang(zh)) .card strong.long{font-size:16px;line-height:1.15}
+html:not(:lang(zh)) .card .meta{letter-spacing:.01em;font-size:11px;margin:9px 7px 0}
+html:not(:lang(zh)) .card em{letter-spacing:0;max-width:84%;margin-inline:7px}
+html:not(:lang(zh)) :is(article h2,article p,article h3,.tag,.editNav button,.index-title h2,.panel-head,.meta){letter-spacing:0}
+html:not(:lang(zh)) article p{font-size:16px;line-height:1.62;hyphens:auto}
+html:not(:lang(zh)) article h3{font-size:17px}
+html:not(:lang(zh)) article em{font-size:21px}
+html:not(:lang(zh)) .panel-head{font-size:17px}
+html:not(:lang(zh)) .editNav{gap:6px}
+html:not(:lang(zh)) .editNav button,html:not(:lang(zh)) .cardTools button,html:not(:lang(zh)) .subtle{white-space:normal;overflow-wrap:anywhere}
+html:not(:lang(zh)) .cardTools{gap:12px}
+html:not(:lang(zh)) .editFoot{flex-wrap:wrap;gap:6px;z-index:3}
+html:not(:lang(zh)) #sendEdit{margin-left:auto;white-space:normal}
+html:not(:lang(zh)) #atoms{scrollbar-width:thin;scrollbar-color:#69553c transparent;padding-block:4px}
+html:not(:lang(zh)) .tag{font-size:14px}
+html:not(:lang(zh)) .endpoint span:last-child{white-space:normal}
+html:not(:lang(zh)) .endpoint{white-space:normal}
+html:not(:lang(zh)) figcaption{max-width:49%;overflow-wrap:anywhere}
+@media(max-width:1460px){
+  html:not(:lang(zh)) header{gap:1.1vw;padding-inline:2%}
+  html:not(:lang(zh)) #legend{gap:1.2vw}
+  html:not(:lang(zh)) #legend .sample{width:32px}
+}
+@media(min-width:801px) and (max-width:1400px){
+  #guide span,#curate span{display:none}
+  #guide{padding:7px}
+  header{gap:1vw}
+  #boardNum{display:none}
+  #boardSelect{width:135px}
+  #legend .sample{width:24px}
+  h1{font-size:24px}
+}
+@media(min-width:801px) and (max-width:1080px){
+  #compass{display:none}
+  #boardNav{gap:6px;padding-left:0;border:none}
+  html:not(:lang(zh)) #legend .sample{width:19px}
+  html:not(:lang(zh)) #legend button{font-size:13px;gap:2px}
+  #boardSelect{width:113px}
+  .language{font-size:14px;padding-left:4px;min-width:78px}
+  #newBoard{width:24px;height:26px;font-size:16px}
+  h1{font-size:20px}
+  #curate{padding:3px}
+}
+@media(max-width:920px) and (min-width:801px){
+  html:not(:lang(zh)) #legend .sample{display:none}
+  html:not(:lang(zh)) #legend button{color:var(--ink)}
+  html:not(:lang(zh)) .brand span{font-size:10px;letter-spacing:.02em}
+}
+@media(max-width:800px){
+  #boardNum{display:none}
+  #boardSelect{width:45vw;max-width:230px}
+  html:not(:lang(zh)) #legend button{font-size:14px}
+  html:not(:lang(zh)) #legend{gap:6px}
+  html:not(:lang(zh)) #legend .sample{width:24px}
+  html:lang(en) .index-title:after{content:"Swipe ↔"}
+  html:lang(de) .index-title:after{content:"Wischen ↔"}
+  html:not(:lang(zh)) .brand span{font-size:11px;letter-spacing:.05em}
+}
+@media(max-width:440px){
+  html:not(:lang(zh)) #curate span{display:none}
+  html:not(:lang(zh)) #legend button{font-size:13px;gap:3px}
+  html:not(:lang(zh)) #legend .sample{width:18px}
+  html:not(:lang(zh)) .editNav button{font-size:14px}
+  html:not(:lang(zh)) .editNav.modes button{padding-inline:4px}
+}
+@media(max-width:370px){
+  html:not(:lang(zh)) #legend .sample{display:none}
+  html:not(:lang(zh)) #legend button{color:var(--ink)}
+  #boardSelect{width:42vw}
+}
+@media(max-height:650px) and (orientation:landscape) and (max-width:980px){
+  #boardSelect{width:100px}
+  #boardNav{gap:4px}
+  #boardNum,#legend .sample,#curate span,.brand{display:none}
+  #legend button{color:var(--ink)}
+  .language{font-size:13px;min-width:71px;padding-left:2px}
+}
+@media(max-height:650px) and (orientation:landscape) and (max-width:605px){
+  html:not(:lang(zh)) #legend .sample{display:none}
+  html:not(:lang(zh)) #legend button{font-size:12px;white-space:normal;overflow-wrap:anywhere}
+  header{gap:4px}
+  #boardSelect{width:86px}
+}
+
+:lang(zh) .card strong.long{font-size:17px;letter-spacing:0}
+@media(min-width:1401px) and (max-width:1560px){
+  html:not(:lang(zh)) header{gap:1vw;padding-inline:1.8%}
+  html:not(:lang(zh)) #legend .sample{width:32px}
+  html:not(:lang(zh)) #legend{gap:1vw}
+  html:not(:lang(zh)) #boardSelect{width:135px}
+}
+@media(max-width:800px) and (min-height:651px){
+  html:not(:lang(zh)) #boardSelect{max-width:150px}
+}

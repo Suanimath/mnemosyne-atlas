@@ -3,7 +3,7 @@
 // confirmation for removal. No array is spliced when an archive is withdrawn.
 const getRecord=ref=>{
   const [side,,n]=ref.split(':');
-  return catalog[boardNo(side)][n];
+  return displayCard(catalog[boardNo(side)][n]);
 };
 const liveCount=b=>state.slots[b].filter((_,i)=>state.shown(b,i)).length;
 const scopeText=()=>isHosted?'所有访客可见 · 自动同步至 GitHub':'仅保存在此浏览器';
@@ -22,6 +22,7 @@ function boardPanel(content,foot='',notice='',tab='boards'){
     else manage(a);
   };
   article.scrollTop=0;
+  localizeUI($('#panel-title'));localizeUI(article);
   message(notice||scopeText());
   $('#close').focus({preventScroll:true});
 }
@@ -38,7 +39,7 @@ function manage(mode='boards',preselect=null,notice=''){
   const deleted=[...state.trash].map(ref=>entry(ref.replace(':card:',':trash:'),ref)).join('');
   boardPanel(`<div class="row"><button data-do="create">＋ 新增图板</button><button data-do="add">＋ 选用已有卡片</button></div>
     <h3>图板目录</h3>
-    ${state.names.map((name,b)=>`<button class="endpoint boardRow" data-to="${b}" aria-current="${volume===b}"><small>${num(b)}</small>${html(name)}<span>${liveCount(b)} 张 ${volume===b?'· 当前':'↗'}</span></button>`).join('')}
+    ${state.names.map((name,b)=>`<button class="endpoint boardRow" data-to="${b}" aria-current="${volume===b}"><small>${num(b)}</small>${html(name)}<span>${liveCount(b)}${say(' 张',' cards',' Karten')} ${volume===b?'· '+tr('当前'):'↗'}</span></button>`).join('')}
     <h3>从本板移出</h3>${withdrawn||'<p class="muted">本板暂无移出的卡片。</p>'}
     <h3 id="lineBin">关联回收站 · 本板</h3>${removedLinks||'<p class="muted">本板暂无已删除关联。</p>'}
     <h3>档案回收站 · 所有图板</h3>${deleted||'<p class="muted">暂无已删除档案。</p>'}`,'',notice);
@@ -75,7 +76,7 @@ function picker(create,preselect){
     let results=0;
     for(const input of inputs){
       const r=getRecord(input.value);
-      input.parentElement.hidden=![r.title,r.latin,r.author,r.field,...r.ids.map(i=>atoms[i])].join(' ').toLowerCase().includes(q);
+      input.parentElement.hidden=![r.title,r.latin,r.author,r.field,...r.ids.flatMap(i=>[atoms[i],readText(atoms[i])]),getData(input.value).title,getData(input.value).author].join(' ').toLowerCase().includes(q);
       if(!input.parentElement.hidden)results++;
       input.disabled=!input.checked&&picked.size>=capacity;
     }
@@ -105,7 +106,7 @@ function confirmLine(i,removed){
   const effect=removed?'只删除本板的这条关联。两张档案及其他连线都会保留，可在本板的关联回收站恢复。':
     visible(a)&&visible(b)?'恢复这条关联和原有批注。':'可以先恢复关联。两端档案都回到本板后，连线才会显示。';
   boardPanel(`<h3>${action} · ${html(state.names[boardIndex])}</h3>
-    <h2>${title}</h2><p>${sample(type)} ${types[type][0]} · ${records[a].title} × ${records[b].title}</p>
+    <h2>${title}</h2><p>${sample(type)} ${tr(types[type][0])} · ${records[a].title} × ${records[b].title}</p>
     <p class="${removed?'warning':'muted'}">${effect}</p>
     <button class="subtle" id="cancelChange">取消，返回上一步</button>
     <h3>已保存的批注</h3><p>${note}</p>`,

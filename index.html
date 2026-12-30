@@ -9,12 +9,14 @@
 <meta property="og:description" content="观念与形式 · 文化与记忆 · 时间的形状 ｜ 思想与艺术的跨媒介对读。">
 <meta property="og:type" content="website">
 <title>Ideenkonstellation · 观念星丛</title>
-<link rel="stylesheet" href="atlas.css?v=links1">
-<script defer src="archive.js?v=links1"></script>
-<script defer src="rules.js?v=links1"></script>
-<script defer src="atlas.js?v=links1"></script>
-<script defer src="curate.js?v=links1"></script>
-<script defer src="boards.js?v=links1"></script>
+<link rel="stylesheet" href="atlas.css?v=trilingual1">
+<script defer src="archive.js?v=trilingual1"></script>
+<script defer src="rules.js?v=trilingual1"></script>
+<script defer src="words.js?v=trilingual1"></script>
+<script defer src="language.js?v=trilingual1"></script>
+<script defer src="atlas.js?v=trilingual1"></script>
+<script defer src="curate.js?v=trilingual1"></script>
+<script defer src="boards.js?v=trilingual1"></script>
 </head>
 <body>
 <header>
@@ -23,7 +25,7 @@
     <div><h1 lang="de">Ideenkonstellation</h1><span>观念星丛</span></div>
   </div>
   <div id="boardNav"><label><span id="boardNum">01</span><select aria-label="切换图板" id="boardSelect"></select></label>
-    <button id="newBoard" title="新增图板" aria-label="新增图板">＋</button></div>
+    <button id="newBoard" title="新增图板" aria-label="新增图板">＋</button><select class="language" id="language" aria-label="切换语言"><option value="zh" lang="zh-CN">中文</option><option value="en" lang="en">English</option><option value="de" lang="de">Deutsch</option></select></div>
   <nav aria-label="关系类型开关" id="legend"></nav>
   <button id="curate" aria-label="策展模式" title="策展模式"><svg viewBox="0 0 24 24"><path d="M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4M4 16l4 4M13 21h8"/></svg><span>策展</span></button>
   <button id="guide" aria-label="图集导览"><svg viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5Q16 3 12 6v14"/></svg><span>图集导览</span></button>
@@ -59,7 +61,7 @@
   <div id="atoms" role="group" aria-label="按单元原子筛选"></div>
 </footer>
 <aside id="drawer" aria-label="间隔批注" inert>
-  <div class="panel-head"><span id="panel-title"></span><button id="close" aria-label="关闭批注"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></svg></button></div>
+  <div class="panel-head"><span id="panel-title"></span><select class="language" id="panelLanguage" aria-label="切换语言"><option value="zh" lang="zh-CN">中文</option><option value="en" lang="en">English</option><option value="de" lang="de">Deutsch</option></select><button id="close" aria-label="关闭批注"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></svg></button></div>
   <article></article>
 </aside>
 <div id="status" aria-live="polite"></div>

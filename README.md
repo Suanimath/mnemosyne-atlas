@@ -2,6 +2,12 @@
 
 [浏览展板](https://suanimath.github.io/mnemosyne-atlas/) · [进入策展模式](https://suanimath.github.io/mnemosyne-atlas/#curate) · [版本提交](https://github.com/Suanimath/mnemosyne-atlas/commits/main/content.json)
 
+## 阅读语言
+
+[中文](https://suanimath.github.io/mnemosyne-atlas/?lang=zh) · [English](https://suanimath.github.io/mnemosyne-atlas/?lang=en) · [Deutsch](https://suanimath.github.io/mnemosyne-atlas/?lang=de)
+
+从页首或阅读抽屉切换。网址中的 lang 优先于浏览器保存的选择。英德文为策展译读，长文有所节译，引用按中文底本转译。正文下可展开原文。两种译文按源文本逐段匹配，尚无翻译的内容保留原文。更新译文时，在 words.js 的 readingWords 数组中为新文本增加「原文、英语、德语」条目，保留旧版条目。编辑和发布使用同一份原始档案。
+
 ## 图板与档案
 
 「观念星丛」保留合并后的 23 张档案和 24 条关联。点顶部「＋」输入图板名，可按作品、作者或原子搜索并勾选卡片，也可直接建空板。切换图板后复制地址栏链接即可分享。通过「策展 → 图板 → 选用已有卡片」可继续添加。也可在编辑单张档案时点「放入新图板」。

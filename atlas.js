@@ -39,11 +39,15 @@ const art=i=>plate(state.slots[volume][i],records[i]);
 const cardNumber=i=>num(i);
 const meta = i => `<span class="meta">Nº ${cardNumber(i)}<i></i>${records[i].field}</span>`;
 function cardBody(r,i){
-  return `${meta(i)}<strong>${r.title}</strong><em>${r.author}${r.latin?' · '+r.latin:''}</em>`;
+  const size=!lang&&r.title.length>10?'long':lang&&r.title.length>28?'long':lang&&r.title.length>18?'medium':'';
+  return `${meta(i)}<strong class="${size}">${r.title}</strong><em>${r.author}${r.latin&&(r.author+r.latin).length<22?' · '+r.latin:''}</em>`;
 }
-const tag = i => `<button data-atom="${i}" class="tag">${i<0?'全部':atoms[i]}</button>`;
+const tag = i => `<button data-atom="${i}" class="tag">${i<0?tr('全部'):readText(atoms[i])}</button>`;
+function renderLegend(){
 $('#legend').innerHTML = Object.entries(types).map(([key,[name,alias]])=>
-  `<button data-type="${key}" aria-pressed="true" title="切换${name} / ${alias}">${sample(key)}${name}</button>`).join('');
+  `<button data-type="${key}" aria-pressed="true" title="${say('切换','Toggle ','Umschalten · ')}${tr(name)} / ${tr(alias)}">${sample(key)}${tr(name)}</button>`).join('');
+}
+renderLegend();
 const savedViews = new Map();
 function mount(next, filter) {
   closePanel();
@@ -52,23 +56,23 @@ function mount(next, filter) {
   }
   document.body.classList.remove('rearranged');
   volume=Math.max(0,next);
-  records=catalog[volume];
-  relations=edges[volume];
-  document.title='Ideenkonstellation · '+state.names[volume];
+  records=catalog[volume].map(displayCard);
+  relations=edges[volume].map(displayLine);
+  document.title='Ideenkonstellation · '+tr(state.names[volume]);
   const menu=$('#boardSelect');
-  menu.replaceChildren(...state.names.map((title,b)=>new Option(title,b,false,b===volume)));
-  menu.title=state.names[volume];
+  menu.replaceChildren(...state.names.map((title,b)=>new Option(b===0?say(title,"Main board","Haupttafel"):title,b,false,b===volume)));
+  menu.title=tr(state.names[volume]);
   $('#boardNum').textContent=num(volume);
   $('#emptyBoard').hidden=records.some((_,i)=>visible(i));
   const ids=atoms.map((_,i)=>i).filter(i=>records.some((r,j)=>visible(j)&&r.ids.includes(i)));
   const prev=savedViews.get(volume);
   active=filter??(ids.includes(active)?active:prev?.active??-1);
-  document.body.classList.toggle('many-atoms',ids.length>13||ids.some(id=>atoms[id].length>6));
+  document.body.classList.toggle('many-atoms',lang>0||ids.length>13||ids.some(id=>atoms[id].length>6));
   $('#atoms').innerHTML=tag(-1)+ids.map(tag).join('');
   $('#atoms').scrollLeft=0;
 $('#cards').innerHTML = records.map((r,i)=>!visible(i)?'<span hidden></span>':`<button class="card" data-card="${i}" aria-label="${r.title} · ${r.author}">${art(i)}<span class="pin"></span>${cardBody(r,i)}</button>`).join('');
 $('#threads').innerHTML = relations.map(([a,b,t,title],i)=>!lineVisible(i)?'<g></g>':
-  `<g role="button" aria-label="${types[t][0]} · ${title}" tabindex="0" data-line="${i}" class="thread ${t}"><title>${types[t][0]} · ${title}</title>
+  `<g role="button" aria-label="${tr(types[t][0])} · ${title}" tabindex="0" data-line="${i}" class="thread ${t}"><title>${tr(types[t][0])} · ${title}</title>
   <path class="wire"/><path class="hit"/><circle r="4" fill="#241c15"/><circle r="4" fill="#241c15"/>
   <g class="marker"><circle r="16" stroke="none" fill="transparent"/><path class="jewel" d="M0 -9 9 0 0 9 -9 0Z" fill="#191715"/><path fill="currentColor" d="M0 -3 3 0 0 3 -3 0Z"/></g></g>`).join('');
   cards = [...$('#cards').children];
@@ -104,7 +108,8 @@ function highlight(){
     el.classList.toggle('selected',selected===el);
   });
   document.querySelectorAll('#legend button').forEach(el=>el.setAttribute('aria-pressed',!off.has(el.dataset.type)));
-  $('#status').textContent=(active<0?'全部':atoms[active])+'，共'+cards.filter((_,i)=>matches(i)).length+'张档案';
+  const count=cards.filter((_,i)=>matches(i)).length;
+  $('#status').textContent=(active<0?tr('全部'):readText(atoms[active]))+say('，共'+count+'张档案',' · '+count+' cards',' · '+count+' Karten');
 }
 
 // World coordinates use card centers. All lines intersect the actual rectangular edges.
@@ -304,11 +309,11 @@ function bridge(i){
     const other=a===id?b:a;
     const j=state.slots[volume].indexOf(itemKey(0,'card',other));
     if(!visible(j))return '';
-    return `<p>${note}</p>${endpoint(j)}`;
+    return `<p>${readText(note)}</p>${endpoint(j)}`;
   }).join('');
   const shared=state.slots.map((refs,b)=>{
     if(b===volume||!state.shown(b,refs.indexOf(ref)))return '';
-    return `<button class="endpoint" data-board="${b}">${num(b)}　${html(state.names[b])}<span>↗</span></button>`;
+    return `<button class="endpoint" data-board="${b}">${num(b)}　${html(tr(state.names[b]))}<span>↗</span></button>`;
   }).join('');
   return (links?'<h3>关联对读</h3>'+links:'')+(shared?'<h3>也在这些图板</h3>'+shared:'');
 }
@@ -321,14 +326,14 @@ function openPanel(el){
   const guide=el===$('#guide');
   $('#panel-title').innerHTML=guide?'图集导览<small>Ideenkonstellation</small>':'间隔批注<small>Zwischenraum</small>';
   if(guide){
-    article.innerHTML=`<h2>${html(state.names[volume])}</h2>
+    article.innerHTML=`<h2>${html(tr(state.names[volume]))}</h2>
     <p>瓦尔堡将图像钉在黑布上，让相隔几个世纪的作品互相照亮。借用洛夫乔伊的“单元观念”，这张展板把思想片段和形式母题编进同一份索引。</p>
     <h3>从一个原子开始</h3>
     <p>试选一个单元原子，看看哪些档案同时亮起。点选连线或菱形，阅读它们的相似与分歧。</p>
     <div class="tags">${[...$('#atoms').children].slice(1,4).map(el=>tag(+el.dataset.atom)).join('')}</div>
     <h3>本板目录</h3>${records.map((r,i)=>!visible(i)?'':`<button class="endpoint" data-open="${i}">${r.title}<span>${r.author}</span></button>`).join('')}
     <h3>关系图例</h3>
-    ${Object.entries(types).map(([t,[name,alias,,desc]])=>`<p>${sample(t)}${name} / ${alias}<br>${desc}</p>`).join('')}
+    ${Object.entries(types).map(([t,[name,alias,,desc]])=>`<p>${sample(t)}${tr(name)} / ${tr(alias)}<br>${tr(desc)}</p>`).join('')}
     <h3>图板与档案</h3><p>点顶部的「＋」新增图板，勾选卡片后即可编排。各板共享档案正文，布局和连线独立。编辑档案时可从本板移除或从全部图板删除。编辑关联时可单独删除一条连线。到「策展 → 图板」中可恢复档案和关联。</p><h3>共同策展</h3><p>打开任一档案或关联，点“编辑”即可修改。可视编辑和 Markdown 共用一份草稿。修改原子名称只影响当前卡片，上传的插图会裁成横幅。请勿上传私人或无权公开的内容。</p>
     <p>点击“发布修改”预览，再确认公开。网站接受后立即生效，其他读者可刷新查看。GitHub 每五分钟检查一次新版本，实际写入时间取决于任务排队。可从版本记录载入旧稿并重新发布。</p>
     <h3>操作展板</h3>
@@ -340,21 +345,40 @@ function openPanel(el){
     article.innerHTML=`${meta(i)}<h2>${r.title}</h2><em>${r.author}${r.latin?" · "+r.latin:""}</em>
       ${r.excerpt?`<h3>题记</h3><blockquote>${r.excerpt}</blockquote>`:''}
       <p>${r.note}</p>
-      <h3>阅读线索</h3>${link(r.url,r.source)}
+      ${r.source?'<h3>阅读线索</h3>'+link(r.url,r.source):''}
       ${r.figure&&figure?`<figure><svg viewBox="-80 -46 160 92">${figure}</svg><figcaption>FIG. ${cardNumber(i)}<br>${r.figure}</figcaption></figure>`:(r.image?art(i):'')}
       <h3>单元原子</h3><div class="tags">${r.ids.map(tag).join('')}</div>
       <h3>关联批注</h3>${relations.map(([a,b,t,heading],j)=>(a===i||b===i)&&lineVisible(j)?`<button class="endpoint" data-relation="${j}">${sample(t)}${heading}<span>↗</span></button>` :'').join('')}${bridge(i)}`;
   }else{
     const i=+el.dataset.line,[a,b,t,title,note,url]=relations[i];
     const common=records[a].ids.filter(n=>records[b].ids.includes(n));
-    article.innerHTML=`<div class="meta">REL. ${num(i)}<i></i>${types[t][0]} / ${types[t][1]}${sample(t)}</div>
-    <h2>${title}</h2><em>${types[t][2]}</em>
+    article.innerHTML=`<div class="meta">REL. ${num(i)}<i></i>${tr(types[t][0])} / ${tr(types[t][1])}${sample(t)}</div>
+    <h2>${title}</h2><em>${lang?tr(types[t][1]):types[t][2]}</em>
     ${endpoint(a)}${endpoint(b)}<h3>策展短评</h3><p>${note}</p>
-    ${url?link(url,'马克思《资本论》第一卷第二版跋'):''}
+    ${url?link(url,tr('马克思《资本论》第一卷第二版跋')):''}
     ${common.length?`<h3>共振原子</h3><div class="tags">${common.map(tag).join('')}</div>`:''}`;
+  }
+  if(guide&&lang)for(const para of article.querySelectorAll('p')){
+    const value=readText(para.textContent);
+    if(value!==para.textContent)para.textContent=value;
+  }
+  localizeUI($('#panel-title'));localizeUI(article);
+  if(lang&&!guide){
+    const isCard=el.dataset.card!=null;
+    const source=isCard?catalog[volume][+el.dataset.card].note:edges[volume][+el.dataset.line][4];
+    if(readText(source)!==source){
+      const details=document.createElement('details');
+      details.className='originalNote';details.dataset.original='';
+      const summary=document.createElement('summary');
+      summary.textContent=tr('Reading')+' · '+tr('OrigView');
+      const body=document.createElement('p');body.lang='zh-CN';body.innerHTML=source;
+      details.append(summary,body);
+      article.querySelector('p')?.after(details);
+    }
   }
   const edit=document.createElement('button');
   edit.className='editThis';edit.textContent=guide?'打开策展模式':el.dataset.card!=null?'编辑这张档案':'编辑这条关联';
+  edit.textContent=tr(edit.textContent);
   edit.onclick=()=>openCurator(el.dataset.line!=null?'line':'card',Number(el.dataset.line??el.dataset.card??0));
   article.prepend(edit);
   drawer.inert=false;drawer.classList.add('open');article.scrollTop=0;
@@ -407,3 +431,21 @@ document.addEventListener('keydown',e=>{
     else if(active>=0)choose(-1);
   }
 });
+
+function switchLanguage(code){
+  const next=languageIndex(code);
+  if(next<0||next===lang)return;
+  if(drawer.classList.contains('editing')){renderLanguage();return}
+  const target=selected,wasMoved=document.body.classList.contains('rearranged');
+  lang=next;
+  try{localStorage.setItem(languageStorage,code)}catch{}
+  const url=new URL(location.href);
+  url.searchParams.set('lang',code);
+  try{history.replaceState(history.state,'',url)}catch{}
+  renderLanguage();renderLegend();
+  $('#positions').textContent=tr('保存布局');
+  mount(volume,active);
+  if(wasMoved)document.body.classList.add('rearranged');
+  if(target)openPanel(target===$('#guide')?target:target.dataset.line!=null?lines[+target.dataset.line]:cards[+target.dataset.card]);
+}
+for(const menu of document.querySelectorAll('.language'))menu.onchange=()=>switchLanguage(menu.value);
